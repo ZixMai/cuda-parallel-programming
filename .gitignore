@@ -10,3 +10,5 @@ cmake-build-debug-windows/
 cmake-build-release-windows/
 cmake-build-debug/
 build-labs-release/
+/coursework/
+.idea/

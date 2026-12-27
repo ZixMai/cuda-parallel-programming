@@ -1,0 +1,113 @@
+counters-probe.ncu-repz  320x240  D=10  s=3
+[150831] kp_raytracing@127.0.0.1
+  subsamples(const Scene *, Camera, Vec *, Ray *, unsigned int, Stats *, unsigned long, int) (600, 1, 1)x(128, 1, 1), Context 1, Stream 7, Device 0, CC 7.5
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            ns      8868224
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                        0
+    l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum                sector     83991019
+    l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum                sector      8182830
+    sm__sass_inst_executed_op_local.sum                             inst            0
+    smsp__branch_targets_threads_divergent                      branches      3010072
+    smsp__sass_branch_targets_threads_divergent.sum             branches      3010072
+    -------------------------------------------------------- ----------- ------------
+
+  resolve(const Vec *, uchar4 *, int, int) (600, 1, 1)x(128, 1, 1), Context 1, Stream 7, Device 0, CC 7.5
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            ns        37984
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                        0
+    l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum                sector      2073558
+    l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum                sector         9600
+    sm__sass_inst_executed_op_local.sum                             inst            0
+    smsp__branch_targets_threads_divergent                      branches            0
+    smsp__sass_branch_targets_threads_divergent.sum             branches            0
+    -------------------------------------------------------- ----------- ------------
+
+
+counters-single.ncu-repz  960x720  D=4  s=1
+[151450] kp_raytracing@127.0.0.1
+  void render<512>(const Scene *, Camera, uchar4 *, Ray *, unsigned int, Stats *) (5400, 1, 1)x(128, 1, 1), Context 1, Stream 7, Device 0, CC 7.5
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            ns      3627904
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                        0
+    l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum                sector     34305188
+    l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum                sector      2272580
+    sm__sass_inst_executed_op_local.sum                             inst            0
+    smsp__branch_targets_threads_divergent                      branches       642571
+    smsp__sass_branch_targets_threads_divergent.sum             branches       642571
+    -------------------------------------------------------- ----------- ------------
+
+
+counters-film.ncu-repz  1440x1080  D=10  s=3
+[151550] kp_raytracing@127.0.0.1
+  subsamples(const Scene *, Camera, Vec *, Ray *, unsigned int, Stats *, unsigned long, int) (3933, 1, 1)x(128, 1, 1), Context 1, Stream 7, Device 0, CC 7.5
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            ns     58293824
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                        0
+    l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum                sector    779597623
+    l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum                sector     96343065
+    sm__sass_inst_executed_op_local.sum                             inst            0
+    smsp__branch_targets_threads_divergent                      branches     14993031
+    smsp__sass_branch_targets_threads_divergent.sum             branches     14993031
+    -------------------------------------------------------- ----------- ------------
+
+  resolve(const Vec *, uchar4 *, int, int) (3933, 1, 1)x(128, 1, 1), Context 1, Stream 7, Device 0, CC 7.5
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            ns       381024
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                        0
+    l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum                sector     25159008
+    l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum                sector       116509
+    sm__sass_inst_executed_op_local.sum                             inst            0
+    smsp__branch_targets_threads_divergent                      branches            1
+    smsp__sass_branch_targets_threads_divergent.sum             branches            1
+    -------------------------------------------------------- ----------- ------------
+
+  subsamples(const Scene *, Camera, Vec *, Ray *, unsigned int, Stats *, unsigned long, int) (3933, 1, 1)x(128, 1, 1), Context 1, Stream 7, Device 0, CC 7.5
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            ns     38246624
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                        0
+    l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum                sector    477270588
+    l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum                sector     70144303
+    sm__sass_inst_executed_op_local.sum                             inst            0
+    smsp__branch_targets_threads_divergent                      branches      7021876
+    smsp__sass_branch_targets_threads_divergent.sum             branches      7021876
+    -------------------------------------------------------- ----------- ------------
+
+  resolve(const Vec *, uchar4 *, int, int) (3933, 1, 1)x(128, 1, 1), Context 1, Stream 7, Device 0, CC 7.5
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            ns       251296
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                        0
+    l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum                sector     16822478
+    l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum                sector        97364
+    sm__sass_inst_executed_op_local.sum                             inst            0
+    smsp__branch_targets_threads_divergent                      branches            1
+    smsp__sass_branch_targets_threads_divergent.sum             branches            1
+    -------------------------------------------------------- ----------- ------------
+

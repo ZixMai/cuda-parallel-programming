@@ -1,0 +1,11 @@
+embedded texture and implicit GPU: 1 frame(s), 782855 rays, CPU == GPU
+reflection and transmission: 1 frame(s), 31496 rays, CPU == GPU
+mirror only: 1 frame(s), 17155 rays, CPU == GPU
+transmission only: 1 frame(s), 18891 rays, CPU == GPU
+no lamps: 1 frame(s), 32072 rays, CPU == GPU
+moving camera, four lights: 4 frame(s), 562852 rays, CPU == GPU
+tilted rectangular floor, zero depth: 1 frame(s), 2501 rays, CPU == GPU
+1x1, SSAA 16: 1 frame(s), 256 rays, CPU == GPU
+two sample batches with a short tail: 1 frame(s), 8421120 rays, CPU == GPU
+inside cube: 1 frame(s), 14318 rays, CPU == GPU
+10 invalid inputs/modes rejected

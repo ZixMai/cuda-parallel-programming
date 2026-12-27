@@ -1,0 +1,8 @@
+scene,width,height,depth,ssaa,gpu,launch,kernel,blocks,threads,l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum,l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum,smsp__branch_targets_threads_divergent,sm__sass_inst_executed_op_local.sum,l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum,l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum,gpu__time_duration.sum,smsp__sass_branch_targets_threads_divergent.sum,profiler__replayer_passes
+probe,320,240,10,3,NVIDIA GeForce RTX 2060,0,subsamples,600,128,83991019,8182830,3010072,0,0,0,8868224,3010072,5
+probe,320,240,10,3,NVIDIA GeForce RTX 2060,1,resolve,600,128,2073558,9600,0,0,0,0,37984,0,5
+single,960,720,4,1,NVIDIA GeForce RTX 2060,0,render<512>,5400,128,34305188,2272580,642571,0,0,0,3627904,642571,5
+film,1440,1080,10,3,NVIDIA GeForce RTX 2060,0,subsamples,3933,128,779597623,96343065,14993031,0,0,0,58293824,14993031,5
+film,1440,1080,10,3,NVIDIA GeForce RTX 2060,1,resolve,3933,128,25159008,116509,1,0,0,0,381024,1,5
+film,1440,1080,10,3,NVIDIA GeForce RTX 2060,2,subsamples,3933,128,477270588,70144303,7021876,0,0,0,38246624,7021876,5
+film,1440,1080,10,3,NVIDIA GeForce RTX 2060,3,resolve,3933,128,16822478,97364,1,0,0,0,251296,1,5

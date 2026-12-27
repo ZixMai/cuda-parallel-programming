@@ -1,0 +1,3 @@
+kernel,ns,registers,sm_pct,dram_pct,occupancy_pct
+subsamples,8600672,92,53.94,2.40,43.52
+resolve,39296,61,7.00,82.33,85.57

@@ -1,0 +1,9 @@
+scene,width,height,depth,ssaa,stage,launches,l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum,l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum,smsp__branch_targets_threads_divergent,sm__sass_inst_executed_op_local.sum,l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum,l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum,gpu__time_duration.sum
+probe,320,240,10,3,subsamples,1,83991019,8182830,3010072,0,0,0,8868224
+probe,320,240,10,3,resolve,1,2073558,9600,0,0,0,0,37984
+probe,320,240,10,3,total,2,86064577,8192430,3010072,0,0,0,8906208
+single,960,720,4,1,render<512>,1,34305188,2272580,642571,0,0,0,3627904
+single,960,720,4,1,total,1,34305188,2272580,642571,0,0,0,3627904
+film,1440,1080,10,3,subsamples,2,1256868211,166487368,22014907,0,0,0,96540448
+film,1440,1080,10,3,resolve,2,41981486,213873,2,0,0,0,632320
+film,1440,1080,10,3,total,4,1298849697,166701241,22014909,0,0,0,97172768
