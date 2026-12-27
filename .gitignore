@@ -1,0 +1,13 @@
+.texlive/
+.texcache/
+reports/**/report.aux
+reports/**/report.log
+reports/**/report.out
+reports/**/report.synctex.gz
+output/
+tmp/
+coursework/
+cmake-build-debug-windows/
+cmake-build-release-windows-windows/
+cmake-build-debug/
+build-labs-release/
