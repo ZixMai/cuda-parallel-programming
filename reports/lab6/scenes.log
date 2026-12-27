@@ -1,0 +1,13 @@
+NVIDIA GeForce RTX 2060/PCIe/SSE2 | 4.6.0 NVIDIA 620.85.02 | 1280x800 samples=4
+step max absolute error vs double = 1.312114e-05
+contact x=27.224466 vx=1322.4467 max absolute error vs double=7.7031142e-05
+initial height=0.059240341..29.988338 vmax=0 nearest=40.827579
+settled height=1.0662429..12.115564 vmax=0.42787066 nearest=28.644238
+VBO OK, max scaled field error vs double = 1.8536624e-06
+pulse height=0.83739132..15.573624 vmax=12.732857 nearest=29.111078
+VBO OK, max scaled field error vs double = 6.8133117e-06
+pulse at step 363, nearest to target 0.65002054 -> 8.8372564
+camera height=1.0685064..17.513975 vmax=8.0232744 nearest=7.7074194
+distance to camera destination 4.5328126 -> 7.7074342
+VBO OK, max scaled field error vs double = 1.8994781e-06
+360 frames in 2.0012141 s, 179.8908 FPS, 5.558928 ms/frame

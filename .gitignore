@@ -6,8 +6,7 @@ reports/**/report.out
 reports/**/report.synctex.gz
 output/
 tmp/
-coursework/
 cmake-build-debug-windows/
-cmake-build-release-windows-windows/
+cmake-build-release-windows/
 cmake-build-debug/
 build-labs-release/

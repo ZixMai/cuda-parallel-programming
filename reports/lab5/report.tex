@@ -1,0 +1,472 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage{fontspec}
+\setmainfont{cmunrm}[Extension=.otf,BoldFont=cmunbx,ItalicFont=cmunti]
+\setmonofont{cmuntt}[Extension=.otf,BoldFont=cmuntb,ItalicFont=cmunit,BoldItalicFont=cmuntx]
+\usepackage[english,russian]{babel}
+\usepackage[a4paper,left=25mm,right=17mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{amsmath,booktabs,graphicx,float,indentfirst,pgfplots,setspace,listings,caption}
+\pgfplotsset{compat=1.18}
+\definecolor{ink}{HTML}{1C354C}
+\definecolor{teal}{HTML}{006D69}
+\definecolor{gold}{HTML}{AE5709}
+\definecolor{muted}{HTML}{536572}
+\definecolor{rulegray}{HTML}{C3CFD8}
+\definecolor{blue}{HTML}{285BB4}
+\definecolor{violet}{HTML}{754292}
+\definecolor{red}{HTML}{AE3344}
+\definecolor{grass}{HTML}{508229}
+\definecolor{sky}{HTML}{0A85AB}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=6pt}
+\setstretch{1.28}
+\setlength{\parindent}{1.25cm}
+\setlength{\emergencystretch}{2em}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+\renewcommand{\lstlistingname}{Листинг}
+\lstset{language=C++,basicstyle=\ttfamily\fontsize{9.8}{13.0}\selectfont,
+ numbers=left,numberstyle=\tiny\color{muted},numbersep=7pt,xleftmargin=1.9em,
+ rulecolor=\color{rulegray},frame=leftline,framesep=4pt,breaklines=true,
+ columns=fullflexible,keepspaces=true,showstringspaces=false,tabsize=4,
+ keywordstyle=\color{blue},commentstyle=\color{teal},stringstyle=\color{gold},
+ morekeywords={__global__,__host__,__device__,__shared__,constexpr,auto,nullptr}}
+\newcommand{\kernel}[1]{\texttt{#1}}
+\pgfplotsset{
+  common/.style={width=.97\textwidth,height=7.6cm,grid=major,
+     grid style={rulegray!65,thin},axis line style={muted},tick style={muted},
+     tick label style={font=\small},label style={font=\small},
+     legend style={at={(.5,-.24)},anchor=north,font=\small,draw=none,
+        legend columns=4,/tikz/every even column/.append style={column sep=10pt}},
+     mark size=1.85pt,enlarge x limits=0.035},
+  series/.style={common,xlabel={Число элементов $n$},log basis x=2,
+     xticklabel style={font=\scriptsize},xtick={1024,2048,4097,8192,16384,32768,65536,131072,262144,524288,1048576},
+     xticklabels={1\,024,2\,048,4\,097,8\,192,16\,384,32\,768,65\,536,131\,072,262\,144,524\,288,1\,048\,576},log basis y=10},
+  c1/.style={red,mark=square*,thick},
+  c2/.style={gold,mark=triangle*,thick},
+  c3/.style={violet,mark=diamond*,thick},
+  c4/.style={blue,mark=*,thick},
+  c5/.style={teal,mark=square,very thick},
+  c6/.style={grass,mark=triangle,thick,dashed},
+  c7/.style={sky,mark=diamond,thick,densely dashed}}
+\newcommand{\curves}[1]{%
+  \foreach \i in {1,...,7}{
+    \edef\plotline{\noexpand\addplot[c\i] table[col sep=comma,x=size,y=c\i]{#1};}
+    \plotline
+    \edef\legendline{\noexpand\addlegendentry{$C_{\i}$}}\legendline
+  }}
+\begin{document}
+\begin{titlepage}
+\begin{center}
+\singlespacing
+МОСКОВСКИЙ АВИАЦИОННЫЙ ИНСТИТУТ\\
+(НАЦИОНАЛЬНЫЙ ИССЛЕДОВАТЕЛЬСКИЙ УНИВЕРСИТЕТ)\\[1em]
+Институт №8 «Компьютерные науки»
+\vspace{0.25\textheight}
+
+\textbf{Лабораторная работа №5}\\[0.6em]
+по курсу «Программирование графических процессоров»
+\vspace{3em}
+
+\textbf{Сортировка чисел на GPU}\\[0.5em]
+\textbf{Вариант 4. Блочная сортировка чёт-нечёт}
+\end{center}
+\vfill
+\begin{flushright}
+\begin{minipage}{0.42\textwidth}
+\singlespacing\raggedright
+Выполнил: А.~Д.~Жуховицкий\\
+Группа: М8О-403Б-23\\
+Преподаватель: А.~Ю.~Морозов
+\end{minipage}
+\end{flushright}
+\vfill
+\begin{center}Москва, 2026\end{center}
+\end{titlepage}
+
+\setstretch{1.28}
+\section{Постановка задачи}
+Требуется отсортировать по возрастанию массив из $n\leq16\cdot10^6$
+знаковых целых чисел типа \texttt{int}. Цель работы - реализовать
+блочную сортировку чёт-нечёт на CUDA, исследовать использование
+разделяемой памяти и измерить влияние конфигурации запуска на время сортировки.
+
+Вход и выход имеют бинарный формат. Первые четыре байта стандартного
+ввода содержат длину $n$. Далее следуют $n$ чисел по четыре байта.
+В стандартный вывод записываются только отсортированные числа.
+
+\section{Алгоритм}
+Разобьём вход на $m=\lceil n/B\rceil$ участков по $B$ элементов.
+Длина $B$ является степенью двойки. Последний участок дополняется
+значениями $\mathrm{INT\_MAX}=2^{31}-1$. Они не меньше любого допустимого
+элемента. После сортировки достаточно вернуть первые $n$ значений.
+Если максимальное число встречалось на входе, число его экземпляров
+в результате сохраняется.
+
+\subsection{Предварительная сортировка чёт-нечёт}
+Одна операция сравнения и обмена заменяет пару $(x,y)$ на
+$(\min(x,y),\max(x,y))$. Внутри каждого участка выполняются $B$ фаз.
+При нумерации с нуля на фазе $t$ одновременно сравниваются пары
+\begin{equation}
+ (2i+p,\;2i+p+1),\qquad p=t\bmod 2,\qquad 2i+p+1<B.
+ \label{eq:pairs}
+\end{equation}
+Пары одной фазы не пересекаются. Чередование чётного и нечётного начала
+позволяет элементам переходить через каждую внутреннюю границу участка.
+
+\subsection{Обмен между участками}
+Та же схема~\eqref{eq:pairs} применяется к номерам участков с границей $m$
+вместо $B$. За $m$ фаз соседние участки обмениваются
+элементами. В левом остаются $B$ меньших значений объединения, в правом -
+$B$ больших. Если максимум слева не превышает минимума справа, обмен
+пропускается.
+
+\clearpage
+\setstretch{1.20}
+\subsection{Битоническое слияние}
+Первый отсортированный участок $L$ читается слева направо, второй
+участок $R$ - справа налево. Полученная последовательность сначала возрастает, затем убывает
+с возможными равными соседями. На первом шаге для $0\le i<B$ вычисляются
+\begin{equation}
+ v_i=\min(L_i,R_{B-1-i}),\qquad
+ v_{B+i}=\max(L_i,R_{B-1-i}).
+\end{equation}
+Такое разбиение даёт две битонические половины, причём каждый элемент
+левой не превосходит любого элемента правой. Для расстояний
+$d=B/2,B/4,\ldots,1$ сравниваются $v_j$ и $v_{j+d}$, где
+\begin{equation}
+ j=2d\left\lfloor i/d\right\rfloor+(i\bmod d),\qquad 0\leq i<B.
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1.05cm,y=-1.24cm,font=\small]
+\foreach \row/\labeltext in {0/{$L$ и обратный $R$},1/{$d=4$},2/{$d=2$},3/{$d=1$}}{
+  \node[anchor=east,ink] at (-.65,\row) {\labeltext};
+}
+\foreach \row/\items in {0/{1,4,6,9,8,5,2,0},1/{1,4,2,0,8,5,6,9},
+                         2/{1,0,2,4,6,5,8,9},3/{0,1,2,4,5,6,8,9}}{
+ \foreach \v [count=\x from 0] in \items {
+  \ifnum\x<4 \def\shade{teal}\else\def\shade{gold}\fi
+  \fill[\shade!12] (\x-.44,\row-.31) rectangle (\x+.44,\row+.31);
+  \node[\shade] at (\x,\row) {\bfseries\v};
+ }}
+\foreach \row/\dest in {0/{0,1,6,7,4,5,2,3},1/{0,3,2,1,6,5,4,7},2/{1,0,2,3,5,4,6,7}}{
+ \foreach \other [count=\i from 0] in \dest {
+  \ifnum\i=\other \def\linecolor{rulegray}\else\def\linecolor{blue}\fi
+  \draw[\linecolor,semithick] (\i,\row+.31) -- (\other,\row+.69);
+ }}
+\end{tikzpicture}
+\caption{Слияние двух участков по четыре числа. Синим показаны обмены,
+серым - сохранение позиции элемента.}
+\label{fig:merge}
+\end{figure}
+
+\section{Реализация на CUDA}
+Ядро \kernel{sortBlocks} размещает чётные и нечётные элементы в двух
+массивах разделяемой памяти. Соседние потоки обращаются к последовательным
+ячейкам каждого массива. Барьер \kernel{\_\_syncthreads()} после каждой
+фазы гарантирует завершение обменов до следующего сравнения.
+
+Ядро \kernel{mergeNeighbors} обрабатывает пары участков.
+На пару выделяется $2B$ целых чисел в разделяемой памяти. При $d\ge32$
+после каждой стадии нужен барьер блока. При $d=16,8,4,2,1$ оба участника
+пары лежат в одной группе из 32 последовательных элементов. Поток получает
+значение соседа через \kernel{\_\_shfl\_xor\_sync} и сохраняет минимум
+или максимум в регистре. Размер блока CUDA кратен 32.
+
+Каждая межблочная фаза запускается отдельным вызовом ядра в одном потоке
+CUDA. Следующий вызов видит завершённые записи предыдущего.
+Сетка может быть меньше числа участков или пар. В таком случае блок
+продолжает работу с шагом, равным числу блоков сетки.
+
+\clearpage
+\subsection{Полный исходный код}
+\begin{singlespace}
+\lstinputlisting[caption={Блочная сортировка чёт-нечёт, lab5\_odd\_even.cu}]{code/lab5_odd_even.cu}
+\end{singlespace}
+\clearpage
+\setstretch{1.28}
+\section{Оборудование и методика измерений}
+Измерения выполнены в Fedora 44 на AMD Ryzen 9 5900X (12 ядер, 24 потока)
+и NVIDIA GeForce RTX 2060 (6 ГиБ, 30 SM, вычислительные возможности 7.5).
+Драйвер NVIDIA 620.85.02, CUDA Toolkit 13.5, \texttt{nvcc} 13.5.79,
+CUDA Runtime 13.5 (код 13050), GCC 16.2.1.
+
+Для каждого $n$ массив сгенерирован при помощи \texttt{mt19937}
+с начальным значением $\mathtt{0x2060}+n$. Первый элемент заменён
+на $\mathrm{INT\_MAX}$, последний - на $\mathrm{INT\_MIN}$.
+В основной серии $B=2048$ для всех запусков. В таблице~\ref{tab:configs}
+$G$ обозначает число блоков CUDA, $T$ - число потоков в каждом.
+Одна пара $(G,T)$ используется для обеих стадий сортировки.
+
+\begin{table}[H]
+\centering\small
+\caption{Семь фиксированных конфигураций CUDA}
+\label{tab:configs}
+\begin{tabular}{crrr}
+\toprule
+Пара & Блоков $G$ & Потоков в блоке $T$ & Всего потоков $GT$\\
+\midrule
+\input{data/configuration_rows.tex}
+\end{tabular}
+\end{table}
+
+На CPU в одном потоке выполняется та же блочная сортировка чёт-нечёт
+с битоническим слиянием. Время CPU измеряется через
+\texttt{std::chrono::steady\_clock}. На GPU два события
+\texttt{cudaEvent\_t} охватывают предварительную сортировку и все фазы
+слияния в одном потоке CUDA. Перед чтением времени программа ожидает
+завершающее событие. Выделение памяти, подготовка и копирование входа,
+возврат результата, ввод-вывод и проверка исключены из замера.
+
+\clearpage
+\setstretch{1.14}
+\section{Результаты измерений}
+Перед каждым повтором восстанавливался исходный массив. После прогрева
+взята медиана пяти повторов для $n\le262\,144$ и трёх для остальных длин.
+Во всех 77 сочетаниях длины и конфигурации каждый результат поэлементно
+совпал с заранее полученным эталоном \texttt{std::sort}.
+
+\begin{table}[H]
+\centering
+\caption{Время полной сортировки в миллисекундах для CPU и семи пар из таблицы~\ref{tab:configs}}
+\label{tab:times}
+\begingroup\small\setlength{\tabcolsep}{3.8pt}
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$n$ & CPU & $C_1$ & $C_2$ & $C_3$ & $C_4$ & $C_5$ & $C_6$ & $C_7$\\
+\midrule
+\input{data/timing_rows.tex}
+\end{tabular}
+\endgroup
+\end{table}
+
+Для каждой пары вычислено ускорение $S_j(n)=t_{\mathrm{CPU}}(n)/t_{\mathrm{GPU},j}(n)$.
+В таблице~\ref{tab:best} для каждого $n$ выбрана пара с наименьшим временем GPU.
+
+\begin{table}[H]
+\centering\small
+\caption{Лучшая фиксированная конфигурация на каждом входе}
+\label{tab:best}
+\begin{tabular}{rrrrrr}
+\toprule
+$n$ & CPU, мс & GPU, мс & $S_j$ & $G$ & $T$\\
+\midrule
+\input{data/best_rows.tex}
+\end{tabular}
+\end{table}
+
+На один участок приходится $B(B-1)/2$ сравнений, на $m$ фаз - $m(m-1)/2$
+пар участков. Если все пары требуют слияния, число сравнений сети равно
+\begin{equation}
+ W=m\frac{B(B-1)}{2}+\frac{m(m-1)}{2}\,B(1+\log_2 B).
+ \label{eq:work}
+\end{equation}
+При постоянном $B$ верхняя граница затрат на слияния растёт квадратично с длиной
+входа. При $n=1024$ и $n=2048$ сортируется один участок. Число сравнений
+одинаково, но доля дополненных элементов и измеренное время различаются.
+
+\clearpage
+\subsection{Влияние сетки и размера входа}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[common,height=7.1cm,ylabel={Время, мс},
+ xtick={0,1,2,3,4,5,6,7},
+ xticklabels={CPU,$C_1$,$C_2$,$C_3$,$C_4$,$C_5$,$C_6$,$C_7$},
+ enlarge x limits=.073, enlarge y limits=.17]
+ \addplot[only marks,mark=*,mark size=3pt,teal,point meta=explicit,
+   nodes near coords={\pgfmathprintnumber[fixed,precision=1,use comma,1000 sep={\,}]{\pgfplotspointmeta}},
+   every node near coord/.append style={font=\footnotesize,text=ink,above=2pt}]
+   table[col sep=comma,x=variant,y=ms,meta=ms]{data/configs.csv};
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Время для $1\,048\,576$ элементов. Вертикальная шкала логарифмическая.}
+\label{fig:fixed}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[series,height=8.5cm,ylabel={Время, мс}]
+ \addplot[ink,very thick,mark=*,mark size=1.6pt] table[col sep=comma,x=size,y=cpu_ms]{data/configs_by_size.csv};
+ \addlegendentry{CPU}
+ \curves{data/configs_by_size.csv}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Время вычислений в зависимости от длины массива. Обе шкалы логарифмические.}
+\label{fig:times}
+\end{figure}
+
+Для $n=1\,048\,576$ требуется предварительно упорядочить 512 участков.
+У $C_1$ один блок последовательно обходит их все, поэтому занят только
+один из 30 мультипроцессоров. У $C_6$ каждому участку соответствует свой
+блок, а каждый поток сортирует несколько пар за фазу. Удвоение сетки
+и блока в $C_7$ увеличило время с 23,347 до 30,782 мс. Уже на первой
+фазе слияния есть только 256 пар участков, поэтому у $C_7$ три четверти
+блоков не получают работы.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[series,height=7.8cm,ylabel={Ускорение $S_j$}]
+ \addplot[ink,very thick,densely dashed,mark=none] table[col sep=comma,x=size,y=cpu_ref]{data/speedups_by_size.csv};
+ \addlegendentry{CPU ($S=1$)}
+ \curves{data/speedups_by_size.csv}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Ускорение относительно одного потока CPU. При $S_j>1$ быстрее GPU.}
+\label{fig:speedup}
+\end{figure}
+
+\subsection{Длина участка и большие сетки}
+При $T=512$ изменялась длина $B$. Число блоков CUDA на первом этапе равно
+$m$, при слиянии - числу пар в текущей фазе. Во всех дополнительных
+измерениях (21 конфигурация) результаты совпали с эталоном.
+
+\begin{table}[H]
+\centering\small
+\caption{Время GPU при разной длине участка, мс}
+\label{tab:tiles}
+\begin{tabular}{rrrrr}
+\toprule
+$n$ & $B=512$ & $B=1024$ & $B=2048$ & $B=4096$\\
+\midrule
+\input{data/tile_rows.tex}
+\end{tabular}
+\end{table}
+
+Программа выбирает $B=1024$ при $n\le2^{17}$, $B=2048$ при
+$2^{17}<n\le2^{20}$ и $B=4096$ при $n>2^{20}$. Правило приближённое.
+При $n=2^{20}$ в таблице~\ref{tab:tiles} выиграл участок из 4096 чисел.
+При $n=2^{22}$ увеличение $B$ с 512 до 4096 сократило число фаз
+с 8192 до 1024, а время - с 1194,3 до 222,1 мс.
+
+\begin{table}[H]
+\centering\small
+\caption{Время GPU в миллисекундах при $n=2^{20}$, $B=256$ и $T=128$}
+\label{tab:grids}
+\begin{tabular}{rrrrr}
+\toprule
+$G=512$ & $G=1024$ & $G=2048$ & $G=4096$ & $G=8192$\\
+\midrule
+\input{data/grid_row.tex}
+\end{tabular}
+\end{table}
+
+Минимум в таблице~\ref{tab:grids} достигнут при $G=2048$. Это число пар
+в первой фазе. При $G=8192$ на каждой фазе слияния простаивают
+как минимум 6144 блока.
+
+\clearpage
+\setstretch{1.10}
+\setlength{\intextsep}{6pt plus 1pt minus 1pt}
+\section{Профилирование в nvprof и Nsight Compute}
+При $n=2^{20}$, $B=2048$ и $T=512$ в \texttt{nvprof} 12.9.79 измерены
+все 513 запусков. Выход совпал с сортировкой на CPU побайтно.
+
+\begin{table}[H]
+\centering\small
+\caption{Полный расчёт в \texttt{nvprof}. Доли от суммы времён ядер без копирований}
+\begin{tabular*}{.86\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Ядро & Запусков & Сумма, мс & Доля, \%\\\midrule
+\input{data/nvprof_rows.tex}
+\end{tabular*}
+\end{table}
+
+Из 28,293~мс на слияние пришлось 79,16\,\%. Отдельно от замеров CUDA
+Events в Nsight Compute 2026.4.1 изучены три первых запуска обеих версий
+на том же входе. Набор \texttt{full} потребовал 34 прохода на ядро.
+
+\begin{table}[H]
+\centering\small
+\caption{Профиль итоговой версии на первых трёх запусках}
+\label{tab:profile}
+\begin{tabular}{lrrrr}
+\toprule
+Этап & Время, мкс & DRAM, \% & SM, \% & Occupancy, \%\\
+\midrule
+\input{data/profile_rows.tex}
+\end{tabular}
+\end{table}
+
+DRAM и SM показывают загрузку памяти и вычислительных блоков
+относительно пика, Occupancy - долю активных варпов. Ядро
+\kernel{sortBlocks} выполняет 2048 фаз в разделяемой памяти.
+При загрузке SM 88,05\,\% загрузка DRAM составила 1,87\,\%.
+
+\begin{table}[H]
+\centering\small
+\caption{Влияние способа обмена на последние пять стадий слияния}
+\label{tab:conflicts}
+\begin{tabular}{llrrr}
+\toprule
+Фаза & Обмен & Время ядра, мкс & Конфликты банков & Barrier\\
+\midrule
+\input{data/comparison_rows.tex}
+\end{tabular}
+\end{table}
+
+Обмен внутри варпа (Shuffle) при $d<32$ устранил пять барьеров блока и
+конфликты банков. Показатель Barrier отражает ожидание барьера на выдачу
+инструкции. Для двух измеренных фаз время сократилось на 22,4\,\% и 7,6\,\%.
+
+\clearpage
+\setstretch{1.07}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\subsection{Доступ к памяти и ветвления}
+В Nsight Compute для $2^{20}$ чисел отдельно измерены все
+513 запусков итоговой версии. Первому запуску соответствует
+\kernel{sortBlocks}. В \kernel{mergeNeighbors} фазы с чётным и нечётным
+номерами сгруппированы отдельно. Нумерация фаз начинается с нуля.
+На запуск потребовалось четыре прохода. Время взято из
+\texttt{gpu\_\_time\_duration.sum}. Каждый запуск учтён один раз.
+
+\begin{table}[H]
+\centering\small
+\caption{Суммы по этапам сортировки при $n=2^{20}$}
+\label{tab:counters}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.03}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Показатель & \kernel{sortBlocks} & Чётные фазы & Нечётные фазы & Всего\\
+\midrule
+\input{data/counter_rows.tex}
+\end{tabular*}
+\end{table}
+
+Сектор L1TEX равен 32 байтам. Запросы к глобальной памяти включают
+попадания в кеш. Расхождение возникает, если активные потоки варпа выбирают
+разные адреса перехода. Для локальной памяти учитываются инструкции
+варпа, для разделяемой - конфликты банков.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Имена счётчиков в Nsight Compute}
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.03}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll@{}}
+\toprule
+Показатель & Метрика\\
+\midrule
+\input{data/counter_names.tex}
+\end{tabular*}
+\end{table}
+
+При предварительной сортировке каждый из 512 блоков выполняет
+1024 нечётные фазы по 1023 пары.
+На втором проходе цикла поток с номером 511 пропускает сравнение,
+а остальные потоки его варпа продолжают работу. Отсюда
+$512\cdot1024=524\,288$ расхождений, что совпадает со счётчиком.
+
+До оптимизации в первой чётной фазе слияния было по
+$131\,072$ конфликта банков при чтении и при записи. В первой нечётной фазе
+получено по $130\,560$. После перехода на обмен внутри варпа оба
+счётчика равны нулю во всех 512 фазах слияния.
+
+\section{Выводы}
+На CUDA реализована блочная сортировка чёт-нечёт с битоническим слиянием.
+При $n=1\,048\,576$ лучшая
+конфигурация $C_6$ выполнила сортировку за 23,35~мс против 987,82~мс
+на одном потоке CPU. Ускорение вычислений составило 42,31 раза.
+\end{document}

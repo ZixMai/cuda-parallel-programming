@@ -1,0 +1,541 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage{fontspec}
+\setmainfont{cmunrm}[Extension=.otf,BoldFont=cmunbx,ItalicFont=cmunti]
+\setmonofont{cmuntt}[Extension=.otf,BoldFont=cmuntb,ItalicFont=cmunit,BoldItalicFont=cmuntx]
+\usepackage[english,russian]{babel}
+\usepackage[a4paper,left=25mm,right=17mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{amsmath,booktabs,graphicx,float,indentfirst,pgfplots,setspace,listings,caption}
+\pgfplotsset{compat=1.18}
+\definecolor{ink}{HTML}{1C354C}
+\definecolor{teal}{HTML}{006D69}
+\definecolor{gold}{HTML}{AE5709}
+\definecolor{muted}{HTML}{536572}
+\definecolor{rulegray}{HTML}{C3CFD8}
+\definecolor{blue}{HTML}{285BB4}
+\definecolor{violet}{HTML}{754292}
+\definecolor{red}{HTML}{AE3344}
+\definecolor{grass}{HTML}{508229}
+\definecolor{sky}{HTML}{0A85AB}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=6pt}
+\setstretch{1.28}
+\setlength{\parindent}{1.25cm}
+\setlength{\emergencystretch}{2em}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+\renewcommand{\lstlistingname}{Листинг}
+\lstset{language=C++,basicstyle=\ttfamily\fontsize{9.25}{11.35}\selectfont,
+ numbers=left,numberstyle=\tiny\color{muted},numbersep=7pt,xleftmargin=1.9em,
+ rulecolor=\color{rulegray},frame=leftline,framesep=4pt,breaklines=true,
+ columns=fullflexible,keepspaces=true,showstringspaces=false,tabsize=4,
+ keywordstyle=\color{blue},commentstyle=\color{teal},stringstyle=\color{gold},
+ morekeywords={__global__,__host__,__device__,__shared__,constexpr,auto,nullptr}}
+\newcommand{\kernel}[1]{\texttt{#1}}
+\newcommand{\vect}[1]{\mathbf{#1}}
+\pgfplotsset{
+  common/.style={width=.97\textwidth,height=7.6cm,grid=major,
+     grid style={rulegray!65,thin},axis line style={muted},tick style={muted},
+     tick label style={font=\small},label style={font=\small},
+     legend style={at={(.5,-.24)},anchor=north,font=\small,draw=none,
+        legend columns=4,/tikz/every even column/.append style={column sep=10pt}},
+     mark size=1.85pt,enlarge x limits=0.035},
+  series/.style={common,log basis x=2,log basis y=10,
+      xticklabel style={font=\footnotesize},height=7.15cm},
+  physics/.style={series,xlabel={Число частиц $N$},
+      xtick={1,32,64,150,257,512,1024,2048,4096},
+      xticklabels={1,32,64,150,257,512,1024,2048,4096}},
+  fieldmap/.style={series,legend style={at={(.5,-.33)}},xticklabel style={rotate=32,anchor=north east,font=\footnotesize},xlabel={Сторона карты $m$, пикс.},
+      xtick={2,32,64,127,256,384,512,768,1024},
+      xticklabels={2,32,64,127,256,384,512,768,1024}},
+  c1/.style={red,mark=square*,thick},
+  c2/.style={gold,mark=triangle*,thick},
+  c3/.style={violet,mark=diamond*,thick},
+  c4/.style={blue,mark=*,thick},
+  c5/.style={teal,mark=square,very thick},
+  c6/.style={grass,mark=triangle,thick,dashed},
+  c7/.style={sky,mark=diamond,thick,densely dashed}}
+\newcommand{\curves}[1]{%
+  \foreach \i in {1,...,7}{
+    \edef\plotline{\noexpand\addplot[c\i] table[col sep=comma,x=size,y=c\i]{#1};}
+    \plotline
+    \edef\legendline{\noexpand\addlegendentry{$C_{\i}$}}\legendline
+  }}
+\begin{document}
+\begin{titlepage}
+\begin{center}
+\singlespacing
+МОСКОВСКИЙ АВИАЦИОННЫЙ ИНСТИТУТ\\
+(НАЦИОНАЛЬНЫЙ ИССЛЕДОВАТЕЛЬСКИЙ УНИВЕРСИТЕТ)\\[1em]
+Институт №8 «Компьютерные науки»
+\vspace{0.25\textheight}
+
+\textbf{Лабораторная работа №6}\\[0.6em]
+по курсу «Технологии параллельного программирования»
+\vspace{3em}
+
+\textbf{Моделирование и визуализация системы $N$ взаимодействующих тел}\\[0.5em]
+\textbf{с использованием OpenGL и CUDA}
+\end{center}
+\vfill
+\begin{flushright}
+\begin{minipage}{0.42\textwidth}
+\singlespacing\raggedright
+Выполнил: А.~Д.~Жуховицкий\\
+Группа: М8О-403Б-23\\
+Преподаватель: А.~Ю.~Морозов
+\end{minipage}
+\end{flushright}
+\vfill
+\begin{center}Москва, 2026\end{center}
+\end{titlepage}
+
+\setstretch{1.17}
+\section{Постановка задачи}
+Цель работы - смоделировать на GPU движение одноимённо заряженных
+частиц и передать результаты в OpenGL через вершинный буфер и текстуру.
+В кубе со стороной $2a=30$ и центром $(0,0,a)$ находятся $N=150$
+текстурированных сфер. Видны двенадцать рёбер и нижняя грань. Цвет пола
+показывает напряжённость поля. Частицы отталкиваются друг от друга,
+от стенок и камеры. Вдоль оси $z$ вниз действует сила тяжести.
+
+Программа принимает команды клавиатуры и мыши и выводит сцену в окно.
+Камера свободно проходит через грани. Нажатие левой кнопки выпускает
+заряд вдоль направления взгляда. Следующее нажатие заменяет его.
+Заряд влияет на частицы и карту поля, сам движется равномерно.
+
+\section{Математическая модель}
+Начальные координаты независимо и равномерно распределены по
+$[-a,a]\times[-a,a]\times[0,2a]$. Начальные скорости равны нулю.
+Для повторяемости используется генератор MT19937 с начальным значением
+8288. Обозначим положение и скорость частицы через $\vect r_i$ и
+$\vect v_i$, положения камеры и выпущенного заряда через $\vect c$ и
+$\vect b$. Для единичных зарядов частиц $q_i=1$ введём функции
+\[
+  F(\vect d)=\frac{\vect d}{\|\vect d\|^3+\varepsilon},\qquad
+  h(d)=\frac{d}{|d|^3+\varepsilon},\qquad
+  W(x,y,z)=\begin{pmatrix}
+    h(x-a)+h(x+a)\\ h(y-a)+h(y+a)\\ h(z-2a)+h(z)
+  \end{pmatrix}.
+\]
+Знаки в $W$ задают отталкивание от каждой пары противоположных граней.
+При $\varepsilon=10^{-3}$ вклад самой частицы равен нулю. Все силы
+вычисляются по состоянию шага $k$. Обновление выполняется в порядке
+\begin{align*}
+ \vect f_i &= \sum_{j=1}^N F(\vect r_i^k-\vect r_j^k)
+     + W(\vect r_i^k) + q_c F(\vect r_i^k-\vect c^k)
+     + q_b F(\vect r_i^k-\vect b^k),\\
+ \vect v_i^{k+1} &= w\vect v_i^k+\Delta t\,(K\vect f_i-g\vect e_z),&
+ \vect r_i^{k+1} &= \vect r_i^k+\Delta t\,\vect v_i^{k+1}.
+\end{align*}
+Здесь $\Delta t=0{,}01$~с, $w=0{,}99$, $K=50$, $g=20$, $q_c=30$.
+Грани действуют через силу $W$. Полученные координаты и скорость
+используются на следующем шаге без дополнительных изменений.
+
+Пусть $\alpha$ и $\beta$ - азимут и угол подъёма взгляда.
+До первого нажатия $q_b=0$, после него $q_b=50$. Скорость и траектория
+выпущенного заряда задаются выражениями
+\[
+ \vect u=10\,(\cos\alpha\cos\beta,\sin\alpha\cos\beta,\sin\beta),\qquad
+ \vect b^0=\vect c+\vect u,\qquad
+ \vect b^{k+1}=\vect b^k+\Delta t\,\vect u .
+\]
+
+\clearpage
+\subsection{Карта поля}
+Для текстуры $m\times m$ точка отсчёта пикселя $(i,j)$ расположена
+на высоте $s=0{,}75$ над полом. Обе границы куба входят в сетку.
+При $0\le i,j<m$ и $m>1$ используются формулы
+\[
+ \vect p_{ij}= \left(\frac{2ai}{m-1}-a,
+ \frac{2aj}{m-1}-a,s\right),
+\qquad E_{ij}=K\left(\sum_{\ell=1}^{N}\frac{1}{\|\vect r_\ell-\vect p_{ij}\|^2+
+ \varepsilon}+\frac{q_b}{\|\vect b-\vect p_{ij}\|^2+\varepsilon}\right).
+\]
+Камера влияет на карту только через перемещение частиц.
+Текстура хранит $E$ в формате \texttt{GL\_R32F}. Фрагментный шейдер
+вычисляет $t=1-\exp(-E/125)$. С ростом поля цвет меняется от индиго
+через фиолетовый и коралловый до светло-жёлтого. Изолинии проведены
+с шагом $0{,}1$ по шкале $t$.
+
+\subsection{Подбор параметров}
+В 36 опытах на CPU начальное состояние задавалось одним и тем же
+способом. Сначала частицы двигались 12~с с неподвижной камерой.
+Затем заряд проходил вдоль оси $x$ при $y=0$, $z=1{,}7$.
+С 17-й по 19-ю секунду камера перемещалась от $(0,-20,2)$ до $(0,0,2)$.
+Опыт завершался через 24~с или при первом выходе за грань.
+
+Сравнивались три пары $(\Delta t,w)$ и шесть значений $\varepsilon$
+от $0{,}001$ до $0{,}2$. При $\varepsilon=0{,}05$ и $\Delta t=0{,}01$
+первая частица прошла сквозь пол на отметке $0{,}90$~с. При
+$\varepsilon=0{,}001$ границы сохранились во всех трёх опытах.
+Через 12~с при шагах $0{,}01$, $0{,}005$ и $0{,}0025$~с
+максимальные скорости составили $0{,}50$, $1{,}25$ и $0{,}66$.
+Сохранён первый шаг, требующий 100 пересчётов за секунду.
+
+В остальных опытах по одному менялись $N,a,K,g,q_i,q_c,q_b,\|\vect u\|,s$
+на $\pm20\,\%$. При $g=16,20,24$ средняя высота через 12~с
+составила соответственно $3{,}92$, $2{,}97$ и $2{,}32$. При $s=0{,}60$,
+$0{,}75$ и $0{,}90$ максимум $E$ на пробной сетке $128^2$ составил
+292, 544 и 1648. Среднее значение сдвига сохранило отчётливые пики
+без чрезмерного расширения светлых пятен.
+
+\section{Реализация}
+Ядро \kernel{integrate} читает один массив положений и скоростей и
+записывает следующий. После шага указатели меняются местами. Поток
+суммирует силы для своей частицы. Повторный проход с шагом в размер
+сетки охватывает произвольное $N$. Работа одного шага равна
+$\Theta(N^2)$, объём двух массивов пропорционален $N$.
+
+\clearpage
+\subsection{Передача кадра и управление}
+При создании окна выбирается устройство CUDA, обслуживающее контекст
+OpenGL. Программа один раз регистрирует VBO и текстуру. Перед выводом
+кадра она открывает их для CUDA. Ядро \kernel{publish} записывает в VBO
+координаты и заряд каждого экземпляра сферы. Ядро \kernel{field} проходит
+двумерную сетку, вычисляет по одной сумме на пиксель и записывает
+результат через \kernel{surf2Dwrite}. Трудоёмкость равна $\Theta(m^2 N)$.
+
+OpenGL получает данные напрямую от CUDA. Сфера состоит из 18 широтных
+поясов по 32 сектора. При запуске программа создаёт мраморную текстуру
+$512\times256$ и поворачивает узор на каждой сфере. Обычные частицы
+бирюзовые, выпущенный заряд золотистый.
+
+\begin{table}[H]
+\centering\small
+\caption{Команды в окне программы}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Действие & Клавиша или кнопка мыши\\\midrule
+Движение вперёд, назад и в стороны & W, S, A, D\\
+Подъём и спуск & Пробел и Shift либо E и Q\\
+Поворот камеры & Перемещение мыши с зажатой правой кнопкой\\
+Выпуск заряда & Левая кнопка мыши\\
+Общий план и вид на центр пола & 1 и 2\\
+Пауза, сброс и выход & P, R и Esc\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+За кадр программа обрабатывает до $0{,}1$~с накопленного времени с шагом
+$0{,}01$~с. На паузе можно перемещать камеру.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.485\linewidth]{figures/initial.png}\hfill
+\includegraphics[width=.485\linewidth]{figures/settled.png}\\[4pt]
+\includegraphics[width=.485\linewidth]{figures/pulse.png}\hfill
+\includegraphics[width=.485\linewidth]{figures/camera.png}
+\caption{Вверху - начальное распределение частиц и вид на пол через 20~с.
+Внизу слева виден максимум поля после выстрела, справа частицы
+расступаются при приближении камеры.}
+\end{figure}
+
+\clearpage
+\subsection{Исходный код программы}
+\begingroup\singlespacing
+\lstinputlisting[caption={Моделирование и визуализация, \texttt{lab6\_nbody.cu}}]{code/lab6_nbody.cu}
+\endgroup
+
+\clearpage
+\section{Условия и методика измерений}
+Измерения выполнены в Fedora 44 на AMD Ryzen 9 5900X и NVIDIA GeForce
+RTX 2060 с 6~ГиБ видеопамяти, 30 потоковыми мультипроцессорами (SM)
+и вычислительной возможностью 7.5. В блоке допускается до 1024 потоков.
+Использованы драйвер 620.85.02, CUDA Toolkit 13.5, \texttt{nvcc} 13.5.79,
+CUDA Runtime 13.5 (код 13050), GCC 16.2.1 и OpenGL 4.6.
+
+В первой серии менялось число тел $N$ при расчёте одного шага. Во второй
+строилась карта со стороной $m$ при $N=150$. Для каждой длины использован
+один начальный массив. Положения камеры и заряда фиксированы в точках
+$(17,-37,24)$ и $(0{,}25,1,1{,}7)$. Все вычисления в этих сериях
+выполнялись в одинарной точности.
+
+\begin{table}[H]
+\centering\small
+\caption{Пары запуска с равным числом потоков для обеих задач.}
+\begin{minipage}[t]{.46\linewidth}\centering
+\textbf{Шаг движения}\par\smallskip
+\begin{tabular}{@{}crrr@{}}
+\toprule
+ & Сетка & Блок & Потоки\\\midrule
+\input{data/physics_configuration_rows.tex}
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{.53\linewidth}\centering
+\textbf{Карта поля}\par\smallskip
+\begin{tabular}{@{}crrr@{}}
+\toprule
+ & Сетка & Блок & Потоки\\\midrule
+\input{data/field_configuration_rows.tex}
+\end{tabular}
+\end{minipage}
+\end{table}
+
+После одного прогрева взята медиана семи повторов на одном потоке CPU
+и одиннадцати повторов на GPU. На CPU измерялось время вычисления по
+монотонным часам \texttt{steady\_clock}. На GPU два события
+\texttt{cudaEvent\_t} ставились в одном потоке CUDA до и после вызова
+ядра. Время определялось после синхронизации второго события.
+Подготовка данных, выделение памяти, создание поверхности, копирование,
+сверка и отрисовка исключены. Ускорение $S_j=t_{\rm CPU}/t_{{\rm GPU},j}$
+относится к одному вычислению.
+
+После каждого запуска проверялись все компоненты результата.
+При допуске $|x_{\rm GPU}-x_{\rm CPU}|/\max(1,|x_{\rm CPU}|)\le5\cdot10^{-5}$
+прошли 126 основных и 6 дополнительных сочетаний. Максимум ошибки
+составил $1{,}34\cdot10^{-6}$ для движения и $1{,}58\cdot10^{-5}$ для поля
+с округлением вверх. Для измерения частоты кадров использовался
+отдельный прогон без чтения результатов на CPU.
+
+\clearpage
+\section{Результаты измерений}
+\subsection{Пересчёт положений и скоростей}
+\begin{table}[H]
+\centering\small
+\caption{Один шаг движения. Медианное время вычисления, мс}
+\renewcommand{\arraystretch}{1.13}
+\setlength{\tabcolsep}{4.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$N$ & CPU & $C_1$ & $C_2$ & $C_3$ & $C_4$ & $C_5$ & $C_6$ & $C_7$\\\midrule
+\input{data/physics_timing_rows.tex}
+\end{tabular}}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Лучшая из семи пар для каждого числа частиц}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular*}{.92\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+$N$ & CPU, мс & GPU, мс & $S$ & Сетка & Блок\\\midrule
+\input{data/physics_best_rows.tex}
+\end{tabular*}
+\end{table}
+
+При $N=32$ один поток CPU выполнил шаг в 1,68 раза быстрее лучшего
+запуска CUDA. При $N=64$ преимущество перешло к GPU. Для 150 частиц
+потокам $C_1$ требуется до пяти проходов по индексам. В конфигурациях
+от $C_4$ до $C_7$ все 150 частиц обрабатывает первый блок, остальные
+блоки простаивают. Времена этих четырёх пар различаются менее чем
+на $1\,\%$. Для $C_5$, $C_6$ и $C_7$ медианы совпали.
+
+При $N=4096$ число попарных слагаемых достигает $16\,777\,216$.
+В $C_1$ каждый поток последовательно обрабатывает 128 частиц. В $C_4$
+для полезной работы нужны 16 блоков по 256 потоков. Переход от $C_4$
+к $C_7$ увеличивает число пустых блоков и сокращает число занятых
+блоков до четырёх. Время выросло с 0,705 до 0,890~мс.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[common,height=6.1cm,ylabel={Время, мс},
+ xtick={0,1,2,3,4,5,6,7},
+ xticklabels={CPU,$C_1$,$C_2$,$C_3$,$C_4$,$C_5$,$C_6$,$C_7$},
+ enlarge x limits=.074, enlarge y limits=.24]
+ \addplot[only marks,mark=*,mark size=3pt,teal,point meta=explicit,
+   nodes near coords={\pgfmathprintnumber[fixed,precision=5,use comma,1000 sep={\,}]{\pgfplotspointmeta}},
+   every node near coord/.append style={font=\footnotesize,text=ink,above=2pt}]
+   table[col sep=comma,x=variant,y=ms,meta=ms]{data/physics_configs.csv};
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Один шаг движения при $N=150$. Шкала времени логарифмическая.}
+\end{figure}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[physics,ylabel={Время, мс}]
+ \addplot[ink,very thick,mark=*,mark size=1.6pt] table[col sep=comma,x=size,y=cpu_ms]{data/physics_configs_by_size.csv};
+ \addlegendentry{CPU}
+ \curves{data/physics_configs_by_size.csv}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Время шага движения в зависимости от числа частиц. Обе шкалы логарифмические.}
+\end{figure}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[physics,ylabel={Ускорение $S_j$}]
+ \addplot[ink,very thick,densely dashed,mark=none] table[col sep=comma,x=size,y=cpu_ref]{data/physics_speedups_by_size.csv};
+ \addlegendentry{CPU}
+ \curves{data/physics_speedups_by_size.csv}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Ускорение шага движения. Уровень $S=1$ соответствует CPU.}
+\end{figure}
+
+\clearpage
+\subsection{Вычисление напряжённости на полу}
+\begin{table}[H]
+\centering\small
+\caption{Карта поля. Медианное время вычисления, мс}
+\renewcommand{\arraystretch}{1.13}
+\setlength{\tabcolsep}{4.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$m$ & CPU & $C_1$ & $C_2$ & $C_3$ & $C_4$ & $C_5$ & $C_6$ & $C_7$\\\midrule
+\input{data/field_timing_rows.tex}
+\end{tabular}}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Лучшая из семи пар для каждого размера карты}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular*}{.92\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+$m$ & CPU, мс & GPU, мс & $S$ & Сетка & Блок\\\midrule
+\input{data/field_best_rows.tex}
+\end{tabular*}
+\end{table}
+
+Минимальный допустимый размер $2\times2$ даёт только четыре независимых
+значения, поэтому даже самый быстрый запуск GPU уступил CPU.
+На карте $32\times32$ ускорение для $C_3$ уже составило 9,37.
+У $C_1$ во всей серии только один блок из 32 потоков. При $m=1024$
+каждому из них приходится вычислять 32\,768 пикселей. На всех размерах
+эта пара уступила CPU.
+
+При $m=512$ конфигурация $C_6$ даёт $512^2$ потоков, но их форма
+$1024\times256$ требует двух проходов по $y$ для половины потоков. У $C_7$ занята четверть блоков.
+При $m=1024$ все потоки $C_7$ получают по пикселю, и время составило
+0,745~мс. При удвоении стороны с 512 до 1024 число слагаемых на CPU
+возросло в четыре раза, время выросло в 3,93 раза.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[common,height=6.1cm,ylabel={Время, мс},
+ xtick={0,1,2,3,4,5,6,7},
+ xticklabels={CPU,$C_1$,$C_2$,$C_3$,$C_4$,$C_5$,$C_6$,$C_7$},
+ enlarge x limits=.074, enlarge y limits=.24]
+ \addplot[only marks,mark=*,mark size=3pt,teal,point meta=explicit,
+   nodes near coords={\pgfmathprintnumber[fixed,precision=4,use comma,1000 sep={\,}]{\pgfplotspointmeta}},
+   every node near coord/.append style={font=\footnotesize,text=ink,above=2pt}]
+   table[col sep=comma,x=variant,y=ms,meta=ms]{data/field_configs.csv};
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Карта поля при $m=512,\ N=150$. Шкала времени логарифмическая.}
+\end{figure}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[fieldmap,ylabel={Время, мс}]
+ \addplot[ink,very thick,mark=*,mark size=1.6pt] table[col sep=comma,x=size,y=cpu_ms]{data/field_configs_by_size.csv};
+ \addlegendentry{CPU}
+ \curves{data/field_configs_by_size.csv}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Время расчёта поля при разных размерах карты. Обе шкалы логарифмические.}
+\end{figure}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[fieldmap,ylabel={Ускорение $S_j$}]
+ \addplot[ink,very thick,densely dashed,mark=none] table[col sep=comma,x=size,y=cpu_ref]{data/field_speedups_by_size.csv};
+ \addlegendentry{CPU}
+ \curves{data/field_speedups_by_size.csv}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Ускорение построения карты. Уровень $S=1$ соответствует CPU.}
+\end{figure}
+
+\clearpage
+\subsection{Дополнительные сетки и время кадра}
+\begin{table}[H]
+\centering\small
+\caption{Рабочие конфигурации и увеличение сетки при фиксированном блоке}
+\begin{tabular*}{.93\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Операция & $N$ или $m$ & Сетка & Блок & GPU, мс & $S$\\\midrule
+\input{data/extra_rows.tex}
+\end{tabular*}
+\end{table}
+
+В интерактивной сцене для движения достаточно пяти блоков по 32 потока.
+При этом свободны 10 потоков, а шаг занимает 0,0283~мс. Выигрыш лучшей
+из семи пар составляет около 0,008~мс. Для карты $512^2$ выбрана сетка
+$32\times32$ с блоком $16\times16$. Она покрывает карту без пустых
+потоков и повторных проходов. На карте $1024^2$ при переходе с 4096
+на 8192 блока время снизилось с 0,728 до 0,652~мс. Половина блоков
+последней сетки выходит за правую границу текстуры.
+
+\begin{table}[H]
+\centering\small
+\caption{Профиль одного кадра в Nsight Compute 2026.4.1}
+\begin{tabular*}{.94\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Ядро & Время, мкс & DRAM, \% & SM, \% & Занятость, \%\\\midrule
+\input{data/profile_rows.tex}
+\end{tabular*}
+\end{table}
+DRAM и SM показывают загрузку памяти и вычислительных блоков.
+Занятость - доля активных групп по 32 потока от аппаратного максимума.
+У \kernel{integrate} всего пять групп на 30 SM. На карту пришлось $85\,\%$
+времени трёх ядер. Профиль снят отдельно от замеров событиями.
+
+После 60 кадров прогрева вывод 360 кадров в окне $1280\times800$ с
+четырьмя выборками на пиксель занял 2,0012~с. За кадр выполнялись один
+шаг, обновление двух ресурсов, отрисовка и обмен буферов. Очередь
+OpenGL синхронизировалась до и после серии. Получено 179,89 кадра/с
+или 5,56~мс на кадр. Результат зависит от режима вывода окна.
+
+\clearpage
+\setstretch{1.07}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\subsection{Доступ к памяти и ветвления}
+В Nsight Compute отдельно измерены три ядра первого кадра.
+После обновления 150 частиц и передачи данных в OpenGL проверены
+буфер VBO (151 запись) и все $512^2$ пикселей карты.
+На запуск потребовалось четыре прохода. Время взято из
+\texttt{gpu\_\_time\_duration.sum}. Каждый запуск учтён один раз.
+
+\begin{table}[H]
+\centering\small
+\caption{Значения по ядрам и сумма за один кадр}
+\label{tab:counters}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.03}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Показатель & \kernel{integrate} & \kernel{publish} & \kernel{field} & Всего\\
+\midrule
+\input{data/counter_rows.tex}
+\end{tabular*}
+\end{table}
+
+Сектор L1TEX равен 32 байтам. Запросы к глобальной памяти включают
+попадания в кеш. Расхождение возникает, если активные потоки варпа выбирают
+разные адреса перехода. Для локальной памяти учитываются инструкции
+варпа, для разделяемой - конфликты банков.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Имена счётчиков в Nsight Compute}
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.03}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll@{}}
+\toprule
+Показатель & Метрика\\
+\midrule
+\input{data/counter_names.tex}
+\end{tabular*}
+\end{table}
+
+В ядре \kernel{field} для карты $512^2$ запущено 8192 варпа. При
+обработке очередной частицы весь варп читает одни и те же три координаты.
+На каждую координату требуется один сектор. Получаем
+$8192\cdot150\cdot3=3\,686\,400$ секторов чтения, что совпадает
+с измерением. Каждый поток записывает значение поля через
+\kernel{surf2Dwrite}. Эти записи в поверхность CUDA не входят в счётчик
+глобальных записей LSU.
+
+В \kernel{integrate} последний варп обрабатывает 22 частицы. В
+\kernel{field} все варпы полные, расхождений не зарегистрировано.
+
+\section{Выводы}
+При приближении камеры частицы расступились. Выпущенный заряд
+дополнительно создал яркий максимум на полу. На рабочей сетке шаг для
+150 частиц ускорился в 2,41 раза, а расчёт карты $512^2$ - в 353,7 раза.
+При расчёте карты все 262\,144 пикселя можно обрабатывать независимо.
+\end{document}

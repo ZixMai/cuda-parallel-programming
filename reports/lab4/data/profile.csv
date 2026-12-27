@@ -1,0 +1,4 @@
+kernel,ns,dram_pct,sm_pct,occupancy_pct,sectors,ideal
+selectPivot,22528,1.08,1.10,4.60,4169,2089
+swapAndScale,7808,13.75,3.40,24.20,10554,6336
+eliminate,925696,44.67,85.43,88.81,6550464,6550464

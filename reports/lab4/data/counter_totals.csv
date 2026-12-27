@@ -1,0 +1,5 @@
+stage,launches,l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum,l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum,smsp__sass_branch_targets_threads_divergent.sum,sm__sass_inst_executed_op_local.sum,l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum,l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum,gpu__time_duration.sum
+selectPivot,2048,4266776,10240,10771,0,0,0,34941504
+swapAndScale,2047,4405947,4225536,0,0,0,0,12259744
+eliminate,2047,3041298185,1431131648,3013471,0,0,0,650779808
+total,6142,3049970908,1435367424,3024242,0,0,0,697981056

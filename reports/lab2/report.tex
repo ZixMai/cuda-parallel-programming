@@ -1,0 +1,346 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage{fontspec}
+\setmainfont{cmunrm}[Extension=.otf,BoldFont=cmunbx,ItalicFont=cmunti]
+\setmonofont{cmuntt}[Extension=.otf,BoldFont=cmuntb,ItalicFont=cmunit,BoldItalicFont=cmuntx]
+\usepackage[english,russian]{babel}
+\usepackage[a4paper,left=25mm,right=17mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{amsmath,booktabs,graphicx,float,indentfirst,pgfplots,setspace,listings,caption,array}
+\pgfplotsset{compat=1.18}
+\definecolor{ink}{HTML}{21384D}
+\definecolor{teal}{HTML}{006862}
+\definecolor{rust}{HTML}{A64122}
+\definecolor{muted}{HTML}{4B6070}
+\definecolor{rulegray}{HTML}{C8D2DA}
+\definecolor{violet}{HTML}{813D9C}
+\definecolor{blue}{HTML}{204F9F}
+\definecolor{red}{HTML}{C12F52}
+\definecolor{grass}{HTML}{59781C}
+\definecolor{sky}{HTML}{007EBB}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=6pt}
+\setstretch{1.22}
+\setlength{\parindent}{1.25cm}
+\setlength{\emergencystretch}{2em}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\renewcommand{\lstlistingname}{Листинг}
+\lstset{language=C++,basicstyle=\ttfamily\fontsize{9.05}{10.53}\selectfont,
+ numbers=left,numberstyle=\tiny\color{muted},numbersep=7pt,xleftmargin=1.9em,
+ rulecolor=\color{rulegray},frame=leftline,framesep=4pt,breaklines=true,
+ columns=fullflexible,keepspaces=true,showstringspaces=false,tabsize=4,
+ keywordstyle=\color{blue},commentstyle=\color{teal},stringstyle=\color{rust},
+ morekeywords={__global__,__constant__,__host__,__device__,constexpr,auto,nullptr}}
+\pgfplotsset{
+  common/.style={width=.96\textwidth,height=9cm,grid=major,
+     grid style={rulegray!70,thin},axis line style={muted},tick style={muted},
+     tick label style={font=\small},label style={font=\small},
+     legend style={at={(.5,-.21)},anchor=north,font=\small,draw=none,
+        legend columns=3,/tikz/every even column/.append style={column sep=10pt}},
+     mark size=2pt,enlarge x limits=.045},
+  pairs/.style={common,xtick={0,1,2,3,4,5,6,7,8},enlarge x limits=.07,
+    xticklabels={CPU,$C_1$,$C_2$,$C_3$,$C_4$,$C_5$,$C_6$,$C_7$,\textcolor{teal}{$\mathbf{C_8}$}},
+    ylabel={Время, мс}},
+  c1/.style={red,mark=square*,thick},
+  c2/.style={rust,mark=triangle*,thick},
+  c3/.style={violet,mark=diamond*,thick},
+  c4/.style={blue,mark=*,thick},
+  c5/.style={orange!80!black,mark=pentagon*,thick,dashed},
+  c8/.style={teal,mark=square,line width=1.4pt,mark size=2.7pt},
+  c6/.style={grass,mark=triangle,thick,dashed},
+  c7/.style={sky,mark=diamond,thick,densely dashed}}
+\newcommand{\curves}[1]{%
+  \foreach \i in {1,...,8}{
+    \edef\plotline{\noexpand\addplot[c\i] table[col sep=comma,x=size,y=c\i]{#1};}
+    \plotline
+    \edef\legendline{\noexpand\addlegendentry{$C_{\i}$}}\legendline
+  }}
+
+\begin{document}
+\begin{titlepage}
+\begin{center}
+\singlespacing
+МОСКОВСКИЙ АВИАЦИОННЫЙ ИНСТИТУТ\\
+(НАЦИОНАЛЬНЫЙ ИССЛЕДОВАТЕЛЬСКИЙ УНИВЕРСИТЕТ)\\[1em]
+Институт №8 «Компьютерные науки»
+\vspace{0.25\textheight}
+
+\textbf{Лабораторная работа №2}\\[0.6em]
+по курсу «Технологии параллельного программирования»
+\vspace{3em}
+
+\textbf{Обработка изображений на GPU. Фильтры}\\[0.5em]
+\textbf{Вариант 6. Выделение контуров методом Превитта}
+\end{center}
+\vfill
+\begin{flushright}
+\begin{minipage}{0.42\textwidth}
+\singlespacing\raggedright
+Выполнил: А.~Д.~Жуховицкий\\
+Группа: М8О-403Б-23\\
+Преподаватель: А.~Ю.~Морозов
+\end{minipage}
+\end{flushright}
+\vfill
+\begin{center}Москва, 2026\end{center}
+\end{titlepage}
+
+
+\section{Постановка задачи}
+Цель работы - выделить контуры цветного изображения методом Превитта
+с использованием текстурной памяти и двумерной сетки CUDA. Для всех
+изображений программа запускает одну и ту же сетку. В эксперименте
+требуется выяснить, как меняется время обработки при росте разрешения.
+
+На вход поступают две строки с путями к исходному и выходному файлам.
+В начале файла записаны два 32-битных целых числа $w$ и $h$, затем
+$wh$ пикселей RGBA по строкам, по байту на канал. Размеры удовлетворяют
+условиям $0<w,h<2^{16}$ и $wh\leq 10^8$. Входной альфа-канал в расчёте
+не участвует. Допустимое отклонение интенсивности составляет одну единицу.
+
+\section{Математический метод}
+Цвет пикселя переводится в яркость по формуле
+\[
+ Y(x,y)=0{,}299R(x,y)+0{,}587G(x,y)+0{,}114B(x,y).
+\]
+В окрестности каждого пикселя используются две маски Превитта
+\[
+ P_x=\begin{pmatrix}-1&0&1\\-1&0&1\\-1&0&1\end{pmatrix},\qquad
+ P_y=\begin{pmatrix}-1&-1&-1\\0&0&0\\1&1&1\end{pmatrix}.
+\]
+Первая маска измеряет изменение яркости по горизонтали, вторая -
+по вертикали. Компоненты градиента и выходная интенсивность равны
+\begin{align*}
+ G_x&=\sum_{k=-1}^{1}\bigl[Y(x+1,y+k)-Y(x-1,y+k)\bigr],\\
+ G_y&=\sum_{k=-1}^{1}\bigl[Y(x+k,y+1)-Y(x+k,y-1)\bigr],\\
+ C&=\left\lfloor\min\!\left(255,\sqrt{G_x^2+G_y^2}\right)\right\rfloor.
+\end{align*}
+Выходной пиксель равен $(C,C,C,0)$. При приведении к байту дробная часть
+отбрасывается. За пределами изображения берётся ближайший крайний пиксель.
+При нумерации с нуля его координаты равны
+\[
+ x'=\max(0,\min(x,w-1)),\quad y'=\max(0,\min(y,h-1)).
+\]
+На каждый пиксель приходится постоянное число чтений и арифметических
+операций. Суммарная работа пропорциональна $wh$.
+
+\clearpage
+\setstretch{1.13}
+\section{Реализация}
+\subsection{Распределение пикселей по варпам}
+Сетка из $8\times32$ блоков и блок из $32\times8$ потоков постоянны.
+В блоке восемь варпов по 32 потока. Номер потока внутри блока равен
+$32t_y+t_x$, поэтому весь варп имеет одно значение $t_y$. В сетке
+$256\cdot8=2048$ варпов, всего 65\,536 потоков.
+
+Для блока $(b_x,b_y)$ зададим $x_0=32b_x+t_x$, $y_0=8b_y+t_y$. При ширине, кратной 32,
+варп обрабатывает 32 соседних пикселя строки. Поток проходит координаты
+\[
+ x=x_0+256k<w,\qquad y=y_0+256l<h,\quad k,l\ge0.
+\]
+Для прочих ширин варп может продолжить работу на следующей строке.
+Поток обрабатывает индексы $i=256y_0+x_0+65\,536k<wh$.
+Координаты восстанавливаются как $y=\lfloor i/w\rfloor$, $x=i-yw$.
+Так лишь последняя группа пикселей всего изображения может содержать
+меньше 32 элементов. В обоих случаях остатки от деления на шаг однозначно
+определяют поток для каждого пикселя.
+
+\subsection{Чтение текстуры}
+Вход хранится в двумерном CUDA-массиве. Точечная фильтрация возвращает
+пиксель по координатам $(x+0{,}5,y+0{,}5)$. Режим
+\texttt{cudaAddressModeClamp} дублирует крайние значения. Перекрывающиеся
+окна маски могут использовать текстурный кеш. Запись идёт в отдельный массив.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.47\textwidth]{figures/input.png}\hfill
+\includegraphics[width=.47\textwidth]{figures/output.png}
+\caption{Цветной вход и контуры Превитта. Для просмотра показаны каналы RGB.
+В выходном файле альфа-канал равен нулю.}
+\end{figure}
+
+\clearpage
+\subsection{Полный исходный код}
+\begingroup\singlespacing
+\lstinputlisting[caption={Выделение контуров методом Превитта, \texttt{lab2\_prewitt.cu}}]{code/lab2_prewitt.cu}
+\endgroup
+
+\clearpage
+\setstretch{1.12}
+\section{Сравнение при постоянной сетке}
+\subsection{Методика измерений}
+Расчёты выполнены в Fedora 44 на AMD Ryzen 9 5900X и NVIDIA GeForce
+RTX 2060 с 30 мультипроцессорами и 6~ГиБ видеопамяти. Версия драйвера
+620.85.02. Использованы CUDA Toolkit 13.5, \texttt{nvcc} 13.5.79,
+CUDA Runtime 13.5 (код 13050) и GCC 16.2.1.
+
+На каждом размере исходные RGB получены линейным конгруэнтным
+генератором с начальным состоянием \texttt{0x2060}. Один поток CPU выполнял тот же алгоритм, что и GPU.
+После прогрева для CPU взята медиана пяти измерений по
+\texttt{steady\_clock}, для GPU - медиана семи запусков. События
+\texttt{cudaEvent\_t} записывались в одном потоке CUDA непосредственно
+перед ядром и после него. Время получено после синхронизации конечного
+события. Подготовка входа и текстуры, выделение памяти, пересылки,
+проверка и запись изображения исключены. После каждого измерения GPU весь результат
+сверялся с CPU.
+
+\subsection{Время и распределение работы}
+Пусть $A$ - число потоков, записавших хотя бы один пиксель, $M$ -
+максимум пикселей на поток, $S_8=t_{\rm CPU}/t_{\rm GPU,8}$. Если $32\mid w$, то
+\[
+ A=\min(w,256)\min(h,256),\qquad M=\left\lceil\frac{w}{256}\right\rceil\left\lceil\frac{h}{256}\right\rceil.
+\]
+Иначе $A=\min(wh,65\,536)$ и $M=\lceil wh/65\,536\rceil$.
+\begin{table}[H]
+\centering\small
+\caption{Основная серия. Сетка $8\times32$, блок $32\times8$, всего 2048 варпов}
+\label{tab:fixed}
+\renewcommand{\arraystretch}{1.04}
+\begin{tabular*}{.96\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+$w\times h$ & $A$ & $M$ & CPU, мс & GPU $C_8$, мс & $S_8$\\\midrule
+\input{data/fixed_rows.tex}
+\end{tabular*}
+\end{table}
+
+На $64\times64$ из 2048 варпов результат записывают только 128.
+Каждый из этих варпов записывает 32 пикселя. На $8192\times8192$
+все потоки обрабатывают по 1024 пикселя.
+
+\clearpage
+\section{Влияние конфигурации запуска}
+\subsection{Форма блока и загрузка варпов}
+В парах $C_5$ и $C_8$ одинаковое число блоков и потоков, одинаковый
+шаг по обеим осям. При ширине, кратной 32, варп в блоке $16\times16$
+обрабатывает две строки по 16 пикселей, а в блоке $32\times8$ -
+одну строку из 32 пикселей. Обе формы дают восемь полных варпов в блоке.
+
+\begin{table}[H]
+\centering\small
+\caption{Постоянные параметры запусков. Программа использует $C_8$}
+\label{tab:configs}
+\renewcommand{\arraystretch}{1.06}
+\begin{tabular*}{.86\linewidth}{@{\extracolsep{\fill}}crrr@{}}
+\toprule
+Пара & Сетка блоков & Форма блока & Всего потоков\\\midrule
+\input{data/configuration_rows.tex}
+\end{tabular*}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Время вычислений в миллисекундах. Выделена конфигурация программы}
+\label{tab:all-times}
+\renewcommand{\arraystretch}{1.31}
+\setlength{\tabcolsep}{4.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}rrrrrrrrr>{\color{teal}\bfseries}r@{}}
+\toprule
+$w\times h$ & CPU & $C_1$ & $C_2$ & $C_3$ & $C_4$ & $C_5$ & $C_6$ & $C_7$ & $\mathbf{C_8}$\\\midrule
+\input{data/timing_rows.tex}
+\end{tabular}}
+\end{table}
+
+У $C_1$ единственный блок занимает только один мультипроцессор из 30.
+У $C_7$ на блок приходится 1024 потока, предельное число для RTX 2060.
+
+\clearpage
+\subsection{Время и ускорение на графиках}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[pairs,height=8.3cm,enlarge y limits=.20]
+\addplot[only marks,mark=*,mark size=3pt,teal,point meta=explicit,
+   nodes near coords={\pgfmathprintnumber[fixed,precision=3,use comma,1000 sep={\,}]{\pgfplotspointmeta}},
+   every node near coord/.append style={font=\footnotesize,text=ink,above=2pt}]
+   table[col sep=comma,x=variant,y=ms,meta=ms]{data/configs.csv};
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Время обработки $2048\times2048$ для CPU и восьми конфигураций GPU.
+Шкала времени логарифмическая.}
+\end{figure}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[pairs,height=9cm,
+ legend style={at={(.5,-.14)},anchor=north,legend columns=2,font=\small,draw=none}]
+\addplot[ink,very thick,mark=*] table[col sep=comma,x=variant,y=hd]{data/screen_configs.csv};
+\addlegendentry{HD $1280\times720$}
+\addplot[c1] table[col sep=comma,x=variant,y=fhd]{data/screen_configs.csv};
+\addlegendentry{Full HD $1920\times1080$}
+\addplot[c2] table[col sep=comma,x=variant,y=qhd]{data/screen_configs.csv};
+\addlegendentry{QHD $2560\times1440$}
+\addplot[c8] table[col sep=comma,x=variant,y=uhd]{data/screen_configs.csv};
+\addlegendentry{4K UHD $3840\times2160$}
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Время обработки четырёх экранных разрешений. Над отметкой
+$C_8$ показаны результаты при параметрах программы.}
+\end{figure}
+
+При переходе с Full HD на 4K UHD число пикселей выросло в четыре раза.
+Время CPU увеличилось в 4,01 раза, время ядра при $C_8$ - в 2,65 раза.
+На 4K UHD переход от $C_5$ к $C_8$ сократил время с 0,571 до 0,529~мс
+(на 7,2\,\%). На Full HD время выросло с 0,115 до 0,199~мс.
+Полная загрузка варпа сама по себе не гарантирует меньшего времени.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[common,height=9cm,xlabel={Число пикселей $wh$},ylabel={Время, мс}]
+\addplot[ink,thick,mark=*,mark size=1.5pt] table[col sep=comma,x=size,y=cpu_ms]{data/configs_by_size.csv};
+\addlegendentry{CPU}
+\curves{data/configs_by_size.csv}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Время на 11 разрешениях. На каждой линии GPU неизменны и число
+блоков, и число потоков в блоке. Толстая зелёная линия соответствует $C_8$.}
+\end{figure}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[common,height=9cm,xlabel={Число пикселей $wh$},ylabel={Ускорение $S_j$}]
+\addplot[ink,densely dashed,mark=none,very thick] table[col sep=comma,x=size,y=cpu_ref]{data/speedups_by_size.csv};
+\addlegendentry{CPU}
+\curves{data/speedups_by_size.csv}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Ускорение $S_j=t_{\rm CPU}/t_{\rm GPU,j}$ при постоянных параметрах запуска.
+Горизонтальный пунктир обозначает CPU при $S=1$.}
+\end{figure}
+
+\clearpage
+\subsection{Дополнительные измерения}
+В таблице~\ref{tab:best} приведена наименьшая из восьми медиан для каждого
+разрешения. Во всех строках основной таблицы~\ref{tab:fixed} используется $C_8$.
+
+\begin{table}[H]
+\centering\small
+\caption{Минимум времени среди $C_1$-$C_8$ для каждого разрешения}
+\label{tab:best}
+\begin{tabular*}{.95\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+Размер & CPU, мс & Мин. GPU, мс & $S$ & Сетка & Блок\\\midrule
+\input{data/best_rows.tex}
+\end{tabular*}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Время GPU на трёх дополнительных постоянных сетках, мс.
+В каждом блоке $16\times16$ потоков.}
+\begin{tabular*}{.88\linewidth}{@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+Размер & $64\times64$ & $128\times128$ & $256\times256$\\\midrule
+\input{data/large_rows.tex}
+\end{tabular*}
+\end{table}
+
+На $64\times64$ в сетке $256\times256$ только 16 блоков из 65\,536
+пишут результат. Время составило 0,176~мс против 0,00992~мс у $C_8$.
+Для $8192\times8192$ эта сетка обработала изображение за 3,35~мс,
+а $C_8$ - за 4,96~мс.
+
+\section{Выводы}
+Проверено 121 сочетание разрешения и конфигурации. Максимальное отклонение RGB равно единице. В блоке $32\times8$ каждая строка образует один варп.
+При сквозном обходе неполной может быть только последняя группа из 32 пикселей. При постоянной конфигурации $C_8$ ускорение
+вычислений относительно CPU составило 198,7 раза для 4K UHD и 174,8 раза
+для $8192\times8192$. Пересылки и ввод-вывод в эти оценки не входят.
+\end{document}

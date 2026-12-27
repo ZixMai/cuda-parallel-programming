@@ -1,0 +1,50 @@
+counters.ncu-repz (launches 0..512)
+
+[172980] lab5_odd_even@127.0.0.1
+  void mergeNeighbors<2048>(int *, int, int) (255, 1, 1)x(512, 1, 1), Device 0, CC 7.5, Invocations 256
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------- --------- --------
+    Metric Name                                              Metric Unit Minimum   Maximum  Average
+    -------------------------------------------------------- ----------- ------- --------- --------
+    gpu__time_duration.sum                                            ns 4576.00  88192.00 34679.75
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                0.00      0.00     0.00
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                0.00      0.00     0.00
+    l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum                sector  510.00 131070.00 98312.00
+    l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum                sector    0.00 130560.00 97802.00
+    sm__sass_inst_executed_op_local.sum                             inst    0.00      0.00     0.00
+    smsp__sass_branch_targets_threads_divergent.sum             branches    0.00      0.00     0.00
+    -------------------------------------------------------- ----------- ------- --------- --------
+
+  void mergeNeighbors<2048>(int *, int, int) (256, 1, 1)x(512, 1, 1), Device 0, CC 7.5, Invocations 256
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------- --------- --------
+    Metric Name                                              Metric Unit Minimum   Maximum  Average
+    -------------------------------------------------------- ----------- ------- --------- --------
+    gpu__time_duration.sum                                            ns 9632.00  67840.00 34857.62
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                0.00      0.00     0.00
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                0.00      0.00     0.00
+    l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum                sector 1536.00 131584.00 99084.00
+    l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum                sector 1024.00 131072.00 98572.00
+    sm__sass_inst_executed_op_local.sum                             inst    0.00      0.00     0.00
+    smsp__sass_branch_targets_threads_divergent.sum             branches    0.00      0.00     0.00
+    -------------------------------------------------------- ----------- ------- --------- --------
+
+  void sortBlocks<2048>(int *, int, int) (512, 1, 1)x(512, 1, 1), Device 0, CC 7.5, Invocations 1
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ---------- ---------- ----------
+    Metric Name                                              Metric Unit    Minimum    Maximum    Average
+    -------------------------------------------------------- ----------- ---------- ---------- ----------
+    gpu__time_duration.sum                                            ns 5817920.00 5817920.00 5817920.00
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                   0.00       0.00       0.00
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                   0.00       0.00       0.00
+    l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum                sector  262144.00  262144.00  262144.00
+    l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum                sector  262144.00  262144.00  262144.00
+    sm__sass_inst_executed_op_local.sum                             inst       0.00       0.00       0.00
+    smsp__sass_branch_targets_threads_divergent.sum             branches  524288.00  524288.00  524288.00
+    -------------------------------------------------------- ----------- ---------- ---------- ----------
+
+  Note: The shown averages are calculated as the arithmetic mean of the metric values after the evaluation of the    
+  metrics for each individual kernel launch.                                                                         
+  If aggregating across varying launch configurations (like shared memory, cache config settings), the arithmetic    
+  mean can be misleading and looking at the individual results is recommended instead.                               
+

@@ -1,0 +1,4 @@
+launch,profile,local_id,stage,kernel,grid,block,gpu,l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum,l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum,smsp__sass_branch_targets_threads_divergent.sum,sm__sass_inst_executed_op_local.sum,l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum,l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum,gpu__time_duration.sum,profiler__replayer_passes
+0,counters,0,integrate,integrate,"(5, 1, 1)","(32, 1, 1)",NVIDIA GeForce RTX 2060,2926,676,150,0,0,0,29600,4
+1,counters,1,publish,publish,"(2, 1, 1)","(128, 1, 1)",NVIDIA GeForce RTX 2060,337,304,1,0,0,0,3264,4
+2,counters,2,field,field,"(32, 32, 1)","(16, 16, 1)",NVIDIA GeForce RTX 2060,3686400,0,0,0,0,0,196544,4

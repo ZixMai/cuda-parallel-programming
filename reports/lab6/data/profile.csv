@@ -1,0 +1,4 @@
+kernel,ns,dram_pct,sm_pct,occupancy_pct
+integrate,29632,1.77,0.47,3.13
+publish,4032,2.80,0.05,9.40
+field,196672,2.90,72.55,95.16

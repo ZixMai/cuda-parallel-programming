@@ -1,0 +1,12 @@
+width,height,kernel,grid,block,threads
+64,64,spectralAngleKernel,"(256, 1, 1)","(256, 1, 1)",65536
+257,129,spectralAngleKernel,"(256, 1, 1)","(256, 1, 1)",65536
+512,512,spectralAngleKernel,"(256, 1, 1)","(256, 1, 1)",65536
+1280,720,spectralAngleKernel,"(256, 1, 1)","(256, 1, 1)",65536
+1024,1024,spectralAngleKernel,"(256, 1, 1)","(256, 1, 1)",65536
+1920,1080,spectralAngleKernel,"(256, 1, 1)","(256, 1, 1)",65536
+2560,1440,spectralAngleKernel,"(256, 1, 1)","(256, 1, 1)",65536
+2048,2048,spectralAngleKernel,"(256, 1, 1)","(256, 1, 1)",65536
+3840,2160,spectralAngleKernel,"(256, 1, 1)","(256, 1, 1)",65536
+4096,4096,spectralAngleKernel,"(256, 1, 1)","(256, 1, 1)",65536
+8192,8192,spectralAngleKernel,"(256, 1, 1)","(256, 1, 1)",65536

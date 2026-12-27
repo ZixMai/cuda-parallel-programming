@@ -1,0 +1,359 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage{fontspec}
+\setmainfont{cmunrm}[Extension=.otf,BoldFont=cmunbx,ItalicFont=cmunti]
+\setmonofont{cmuntt}[Extension=.otf,BoldFont=cmuntb,ItalicFont=cmunit,BoldItalicFont=cmuntx]
+\usepackage[english,russian]{babel}
+\usepackage[a4paper,left=25mm,right=17mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{amsmath,booktabs,graphicx,float,indentfirst,pgfplots,setspace,listings,caption,array}
+\pgfplotsset{compat=1.18}
+\definecolor{ink}{HTML}{21384D}
+\definecolor{teal}{HTML}{006862}
+\definecolor{rust}{HTML}{A64122}
+\definecolor{muted}{HTML}{4B6070}
+\definecolor{rulegray}{HTML}{C8D2DA}
+\definecolor{violet}{HTML}{813D9C}
+\definecolor{blue}{HTML}{204F9F}
+\definecolor{red}{HTML}{C12F52}
+\definecolor{grass}{HTML}{59781C}
+\definecolor{sky}{HTML}{007EBB}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=6pt}
+\setstretch{1.22}
+\setlength{\parindent}{1.25cm}
+\setlength{\emergencystretch}{2em}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\renewcommand{\lstlistingname}{Листинг}
+\lstset{language=C++,basicstyle=\ttfamily\fontsize{9.25}{11.2}\selectfont,
+ numbers=left,numberstyle=\tiny\color{muted},numbersep=7pt,xleftmargin=1.9em,
+ rulecolor=\color{rulegray},frame=leftline,framesep=4pt,breaklines=true,
+ columns=fullflexible,keepspaces=true,showstringspaces=false,tabsize=4,
+ keywordstyle=\color{blue},commentstyle=\color{teal},stringstyle=\color{rust},
+ morekeywords={__global__,__constant__,__host__,__device__,constexpr,auto,nullptr}}
+\pgfplotsset{
+  common/.style={width=.96\textwidth,height=9cm,grid=major,
+     grid style={rulegray!70,thin},axis line style={muted},tick style={muted},
+     tick label style={font=\small},label style={font=\small},
+     legend style={at={(.5,-.21)},anchor=north,font=\small,draw=none,
+        legend columns=4,/tikz/every even column/.append style={column sep=10pt}},
+     mark size=2pt,enlarge x limits=.045},
+  pairs/.style={common,xtick={0,1,2,3,4,5,6,7},enlarge x limits=.07,
+    xticklabels={CPU,$C_1$,$C_2$,$C_3$,$C_4$,\textcolor{teal}{$\mathbf{C_5}$},$C_6$,$C_7$},
+    ylabel={Время, мс}},
+  c1/.style={red,mark=square*,thick},
+  c2/.style={rust,mark=triangle*,thick},
+  c3/.style={violet,mark=diamond*,thick},
+  c4/.style={blue,mark=*,thick},
+  c5/.style={teal,mark=square,line width=1.4pt,mark size=2.7pt},
+  c6/.style={grass,mark=triangle,thick,dashed},
+  c7/.style={sky,mark=diamond,thick,densely dashed}}
+\newcommand{\curves}[1]{%
+  \foreach \i in {1,...,7}{
+    \edef\plotline{\noexpand\addplot[c\i] table[col sep=comma,x=size,y=c\i]{#1};}
+    \plotline
+    \edef\legendline{\noexpand\addlegendentry{$C_{\i}$}}\legendline
+  }}
+
+\begin{document}
+\begin{titlepage}
+\begin{center}
+\singlespacing
+МОСКОВСКИЙ АВИАЦИОННЫЙ ИНСТИТУТ\\
+(НАЦИОНАЛЬНЫЙ ИССЛЕДОВАТЕЛЬСКИЙ УНИВЕРСИТЕТ)\\[1em]
+Институт №8 «Компьютерные науки»
+\vspace{0.25\textheight}
+
+\textbf{Лабораторная работа №3}\\[0.6em]
+по курсу «Программирование графических процессоров»
+\vspace{3em}
+
+\textbf{Классификация и кластеризация изображений на GPU}\\[0.5em]
+\textbf{Вариант 4. Метод спектрального угла}
+\end{center}
+\vfill
+\begin{flushright}
+\begin{minipage}{0.42\textwidth}
+\singlespacing\raggedright
+Выполнил: А.~Д.~Жуховицкий\\
+Группа: М8О-403Б-23\\
+Преподаватель: А.~Ю.~Морозов
+\end{minipage}
+\end{flushright}
+\vfill
+\begin{center}Москва, 2026\end{center}
+\end{titlepage}
+
+
+\setstretch{1.13}
+\section{Постановка задачи}
+Цель работы - классифицировать пиксели методом спектрального угла
+с использованием константной памяти и одномерной сетки CUDA.
+При сравнении разных разрешений конфигурация запуска остаётся постоянной.
+
+На вход поступают пути к исходному и выходному файлам, число классов
+$n_c$ и по одной строке для каждого класса. В строке указываются
+размер выборки $n_j$ и $n_j$ пар координат $(x,y)$ с нумерацией от нуля.
+В начале файла записаны два 32-битных целых числа $w,h$, затем
+$wh$ пикселей RGBA по строкам, по байту на канал. Используются
+$1\le n_c\le32$, $1\le n_j\le 2^{19}$ и $wh\le4\cdot10^8$.
+
+В результате исходные компоненты RGB сохраняются, а в альфа-канал
+записывается номер класса от 0 до $n_c-1$. При равных оценках
+выбирается класс с меньшим номером.
+
+\section{Математический метод}
+Пусть $p_i^{(j)}=(r_i,g_i,b_i)^{\mathsf T}$ - цвет пикселя из выборки
+класса $j$. Его средний цвет и единичное направление равны
+\[
+ \mu_j=\frac{1}{n_j}\sum_{i=1}^{n_j}p_i^{(j)},\qquad
+ d_j=\frac{\mu_j}{\|\mu_j\|_2}.
+\]
+Для ненулевых $p$ и $\mu_j$ косинус угла между векторами равен
+$\cos\theta_j=p^{\mathsf T}d_j/\|p\|_2$. Длина вектора $p$ одинакова
+при сравнении всех классов. Поэтому минимальному углу соответствует
+максимум скалярного произведения
+\[
+ c(p)=\underset{0\le j<n_c}{\operatorname{arg\,max}}\;p^{\mathsf T}d_j .
+\]
+Множитель $1/n_j$ сокращается. На CPU вычисляются целочисленная сумма
+$s_j=\sum_i p_i^{(j)}$ и направление $d_j=s_j/\|s_j\|_2$.
+Для $s_j=0$ принято $d_j=0$. Чёрный пиксель получает метку 0.
+
+Округление может нарушить равенство углов. Пусть $b$ - лучший из уже
+рассмотренных классов, $\widehat f_j$ - оценка $p^{\mathsf T}d_j$
+в типе \texttt{float}. Если положительные оценки отличаются не более
+чем на $8\,\varepsilon_{\rm float}\widehat f_b$, сравнение уточняется.
+Так как компоненты неотрицательны, класс $j$ лучше $b$ тогда и только тогда,
+когда
+\[
+ (p^{\mathsf T}s_j)^2(s_b^{\mathsf T}s_b)>
+ (p^{\mathsf T}s_b)^2(s_j^{\mathsf T}s_j).
+\]
+Каждое произведение занимает до 129 бит и вычисляется точно в трёх
+64-битных словах. Порог лишь включает эту проверку. При равенстве
+сохраняется первый класс, так как перебор идёт по возрастанию номера.
+
+\clearpage
+\section{Реализация}
+\subsection{Распределение пикселей}
+Программа всегда запускает \textbf{256 блоков по 256 потоков}.
+Для номера блока $b$ и потока $t$ начальный индекс и шаг равны
+\[
+ i_0=256b+t,\qquad i_k=i_0+65\,536k<wh,\quad k\ge0.
+\]
+У каждого пикселя ровно один исполнитель, поскольку остаток от деления
+индекса на 65\,536 однозначно задаёт $i_0$. Соседние потоки обращаются к
+соседним пикселям. Если $wh<65\,536$, часть потоков завершает работу
+сразу. На больших изображениях каждый поток обрабатывает несколько
+пикселей с шагом 65\,536.
+
+Входной и выходной массивы RGBA размещаются в глобальной памяти.
+В константной памяти на класс отводится 24 байта для направления
+\texttt{float3} и суммы \texttt{uint3}, всего 768 байт для 32 классов.
+Потоки варпа одновременно обращаются к данным одного класса.
+Подготовка требует $O(\sum_j n_j)$ операций, классификация - $O(whn_c)$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.34\textwidth]{figures/input.png}\hspace{.08\textwidth}
+\includegraphics[width=.34\textwidth]{figures/classes.png}
+\caption{Входное изображение и карта классов. Синим показан класс 0,
+оранжевым - класс 1. Для просмотра пиксели увеличены без интерполяции.}
+\end{figure}
+
+\clearpage
+\subsection{Полный исходный код}
+\begingroup\singlespacing
+\lstinputlisting[caption={Метод спектрального угла, \texttt{lab3\_spectral\_angle.cu}}]{code/lab3_spectral_angle.cu}
+\endgroup
+
+\clearpage
+\setstretch{1.12}
+\section{Сравнение при постоянной сетке}
+\subsection{Методика измерений}
+Расчёты выполнены в Fedora 44 на AMD Ryzen 9 5900X и NVIDIA GeForce
+RTX 2060 с 30 мультипроцессорами и 6~ГиБ видеопамяти. Версия драйвера
+620.85.02. Использованы CUDA Toolkit 13.5, \texttt{nvcc} 13.5.79,
+CUDA Runtime 13.5 (код 13050) и GCC 16.2.1.
+
+Для всех 11 разрешений использована одна пара $C_5$ из табл.~\ref{tab:configs}.
+Пиксели формировались из восьми базовых цветов с добавлением шума.
+Начальное состояние генератора \texttt{0x2060}. Направления восьми
+классов получены по 64 пикселям на класс и одинаковы во всех опытах. Один поток CPU выполнял тот же алгоритм, что и GPU.
+После прогрева для CPU взята медиана пяти измерений по
+\texttt{steady\_clock}, для GPU - медиана семи запусков. События
+\texttt{cudaEvent\_t} записывались в одном потоке CUDA непосредственно
+перед ядром и после него. Время получено после синхронизации конечного
+события. Генерация, обучение, работа с файлами, выделение памяти,
+пересылки и проверка исключены. После каждого измерения GPU весь результат
+сверялся с CPU.
+
+\subsection{Время и распределение работы}
+Всего запущено 65\,536 потоков. Через $A$ обозначено число потоков, получивших
+хотя бы один пиксель, через $M$ - максимум пикселей на поток.
+\[
+ A=\min(wh,65\,536),\qquad M=\left\lceil\frac{wh}{65\,536}\right\rceil,\qquad S_5=\frac{t_{\rm CPU}}{t_{\rm GPU,5}}.
+\]
+\begin{table}[H]
+\centering\small
+\caption{Основная серия. Сетка из 256 блоков по 256 потоков, шаг 65\,536}
+\label{tab:fixed}
+\renewcommand{\arraystretch}{1.04}
+\begin{tabular*}{.96\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+$w\times h$ & $A$ & $M$ & CPU, мс & GPU $C_5$, мс & $S_5$\\\midrule
+\input{data/fixed_rows.tex}
+\end{tabular*}
+\end{table}
+
+Для $257\times129$ каждый из 33\,153 пикселей обрабатывается отдельным
+потоком. Для $8192\times8192$ на каждый поток приходится ровно 1024
+пикселя. Число сравнений с классами на пиксель равно восьми.
+
+\clearpage
+\section{Влияние конфигурации запуска}
+\subsection{Сравнение семи пар}
+Сравнение разрешений проводится вдоль одного столбца. Для исследования
+самой сетки можно сравнивать столбцы в пределах одной строки. Каждый
+столбец $C_j$ соответствует одной паре размеров сетки и блока при всех
+входах. Время $C_5$ перенесено из основной серии. Для расчёта ускорений
+$S_j=t_{\rm CPU}/t_{\rm GPU,j}$ использовано одно и то же время CPU
+для всех запусков на данном изображении.
+
+\begin{table}[H]
+\centering\small
+\caption{Постоянные параметры запусков. Программа использует $C_5$}
+\label{tab:configs}
+\renewcommand{\arraystretch}{1.06}
+\begin{tabular*}{.86\linewidth}{@{\extracolsep{\fill}}crrr@{}}
+\toprule
+Пара & Сетка блоков & Потоков в блоке & Всего потоков\\\midrule
+\input{data/configuration_rows.tex}
+\end{tabular*}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Время вычислений в миллисекундах. Выделена конфигурация программы}
+\label{tab:all-times}
+\renewcommand{\arraystretch}{1.24}
+\setlength{\tabcolsep}{4.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}rrrrrr>{\color{teal}\bfseries}rrr@{}}
+\toprule
+$w\times h$ & CPU & $C_1$ & $C_2$ & $C_3$ & $C_4$ & $\mathbf{C_5}$ & $C_6$ & $C_7$\\\midrule
+\input{data/timing_rows.tex}
+\end{tabular}}
+\end{table}
+
+При $C_1$ запускается один блок из 32 потоков. Для $8192\times8192$
+каждый поток обрабатывает 2\,097\,152 пикселя. Одного блока достаточно
+для получения результата, но его выполняет лишь один из 30
+мультипроцессоров. При $C_7$ число потоков в блоке достигает
+аппаратного предела 1024. На малом изображении $64\times64$
+из 1\,048\,576 потоков только 4096 записывают результат.
+Время $C_7$ составило 11,424~мкс против 5,056~мкс у $C_5$.
+При $8192\times8192$ наименьшее время из семи пар показала $C_6$.
+
+\clearpage
+\subsection{Время и ускорение на графиках}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[pairs,height=8.3cm,enlarge y limits=.20]
+\addplot[only marks,mark=*,mark size=3pt,teal,point meta=explicit,
+   nodes near coords={\pgfmathprintnumber[fixed,precision=3,use comma,1000 sep={\,}]{\pgfplotspointmeta}},
+   every node near coord/.append style={font=\footnotesize,text=ink,above=2pt}]
+   table[col sep=comma,x=variant,y=ms,meta=ms]{data/configs.csv};
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Время обработки $2048\times2048$ для CPU и семи пар запуска GPU.
+Шкала времени логарифмическая.}
+\end{figure}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[pairs,height=9cm,
+ legend style={at={(.5,-.14)},anchor=north,legend columns=2,font=\small,draw=none}]
+\addplot[ink,very thick,mark=*] table[col sep=comma,x=variant,y=hd]{data/screen_configs.csv};
+\addlegendentry{HD $1280\times720$}
+\addplot[c1] table[col sep=comma,x=variant,y=fhd]{data/screen_configs.csv};
+\addlegendentry{Full HD $1920\times1080$}
+\addplot[c2] table[col sep=comma,x=variant,y=qhd]{data/screen_configs.csv};
+\addlegendentry{QHD $2560\times1440$}
+\addplot[c5] table[col sep=comma,x=variant,y=uhd]{data/screen_configs.csv};
+\addlegendentry{4K UHD $3840\times2160$}
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Время обработки четырёх экранных разрешений. Над отметкой
+$C_5$ показаны результаты при параметрах программы.}
+\end{figure}
+
+При переходе с Full HD на 4K UHD число пикселей выросло в четыре раза.
+Время CPU увеличилось в 4,10 раза, а время ядра при $C_5$ - в 3,85 раза.
+На 4K UHD конфигурация $C_5$ показала наименьшее время из семи пар.
+На Full HD быстрее оказалась $C_7$ с результатом 0,1087~мс.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[common,height=9.35cm,xlabel={Число пикселей $wh$},ylabel={Время, мс}]
+\addplot[ink,thick,mark=*,mark size=1.5pt] table[col sep=comma,x=size,y=cpu_ms]{data/configs_by_size.csv};
+\addlegendentry{CPU}
+\curves{data/configs_by_size.csv}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Время на 11 разрешениях. На каждой линии GPU неизменны и число
+блоков, и число потоков в блоке. Толстая зелёная линия соответствует $C_5$.}
+\end{figure}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[common,height=9.35cm,xlabel={Число пикселей $wh$},ylabel={Ускорение $S_j$}]
+\addplot[ink,densely dashed,mark=none,very thick] table[col sep=comma,x=size,y=cpu_ref]{data/speedups_by_size.csv};
+\addlegendentry{CPU}
+\curves{data/speedups_by_size.csv}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Ускорение вычислений при фиксированных парах запуска.
+Горизонтальный пунктир обозначает CPU при $S=1$.}
+\end{figure}
+
+\clearpage
+\subsection{Дополнительные измерения}
+В таблице~\ref{tab:best} приведена наименьшая из семи медиан для каждого
+разрешения. Во всех строках основной таблицы~\ref{tab:fixed} используется $C_5$.
+
+\begin{table}[H]
+\centering\small
+\caption{Минимум времени среди $C_1$-$C_7$ для каждого разрешения}
+\label{tab:best}
+\begin{tabular*}{.95\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+Размер & CPU, мс & Мин. GPU, мс & $S$ & Сетка & Блок\\\midrule
+\input{data/best_rows.tex}
+\end{tabular*}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Время GPU на трёх дополнительных постоянных сетках, мс.
+Во всех трёх случаях в блоке 256 потоков.}
+\begin{tabular*}{.88\linewidth}{@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+Размер & 2048 блоков & 4096 блоков & 8192 блока\\\midrule
+\input{data/large_rows.tex}
+\end{tabular*}
+\end{table}
+
+На $8192\times8192$ минимальное время среди трёх сеток составило
+2,823~мс при 8192 блоках. На 4K UHD быстрее оказалась сетка из
+2048 блоков. Рост числа блоков не всегда сокращал время.
+
+\section{Выводы}
+Точное сравнение близких оценок сохранило меньший номер класса при
+равных углах. Во всех 110 сочетаниях разрешения и сетки результаты CPU
+и GPU совпали побайтно. При 256 блоках по 256 потоков время ядра выросло
+с 0,1113~мс на Full HD до 0,4291~мс на 4K UHD. На 4K UHD ускорение
+составило 273,5 раза, на $8192\times8192$ - 184,2 раза. Эти оценки
+относятся к вычислениям на тестовых изображениях без пересылок данных.
+
+\end{document}

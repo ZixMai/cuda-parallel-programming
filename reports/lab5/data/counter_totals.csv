@@ -1,0 +1,5 @@
+stage,launches,l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum,l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum,smsp__sass_branch_targets_threads_divergent.sum,sm__sass_inst_executed_op_local.sum,l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum,l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum,gpu__time_duration.sum
+sortBlocks,1,262144,262144,524288,0,0,0,5817920
+merge_even,256,25365504,25234432,0,0,0,0,8923552
+merge_odd,256,25167872,25037312,0,0,0,0,8878016
+total,513,50795520,50533888,524288,0,0,0,23619488

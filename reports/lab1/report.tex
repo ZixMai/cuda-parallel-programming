@@ -1,0 +1,260 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage{fontspec}
+\setmainfont{cmunrm}[Extension=.otf,BoldFont=cmunbx,ItalicFont=cmunti]
+\setmonofont{cmuntt}[Extension=.otf]
+\usepackage[english,russian]{babel}
+\usepackage[a4paper,left=25mm,right=17mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{amsmath,booktabs,float,indentfirst,pgfplots,placeins,setspace,listings}
+\pgfplotsset{compat=1.18}
+\onehalfspacing
+\setlength{\parindent}{1.25cm}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\lstlistingname}{Листинг}
+\lstset{language=C++,basicstyle=\ttfamily\footnotesize\setstretch{1},
+ numbers=left,numberstyle=\tiny,frame=single,breaklines=true,
+ columns=fullflexible,keepspaces=true,showstringspaces=false,tabsize=4}
+
+\begin{document}
+\begin{titlepage}
+\begin{center}
+\singlespacing
+МОСКОВСКИЙ АВИАЦИОННЫЙ ИНСТИТУТ\\
+(НАЦИОНАЛЬНЫЙ ИССЛЕДОВАТЕЛЬСКИЙ УНИВЕРСИТЕТ)\\[1em]
+Институт №8 «Компьютерные науки»
+\vspace{0.25\textheight}
+
+\textbf{Лабораторная работа №1}\\[0.6em]
+по курсу «Программирование графических процессоров»
+\vspace{3em}
+
+\textbf{Освоение программного обеспечения для работы с технологией CUDA.\\
+Примитивные операции над векторами}\\[0.5em]
+\textbf{Вариант 6. Возведение элементов массива в квадрат}
+\end{center}
+\vfill
+\begin{flushright}
+\begin{minipage}{0.42\textwidth}
+\singlespacing\raggedright
+Выполнил: А.~Д.~Жуховицкий\\
+Группа: М8О-403Б-23\\
+Преподаватель: А.~Ю.~Морозов
+\end{minipage}
+\end{flushright}
+\vfill
+\begin{center}Москва, 2026\end{center}
+\end{titlepage}
+
+\section{Постановка задачи}
+Требуется поэлементно возвести массив вещественных чисел в квадрат на GPU.
+Первая строка содержит длину $n<2^{25}$, вторая~--- $n$ чисел типа
+\texttt{double}. На выходе~--- $n$ чисел в экспоненциальном формате с
+10 знаками после запятой; допустимая абсолютная ошибка $10^{-10}$.
+Для $n=3$ и входа $(1,5,3)$ ответ равен
+$(1.0000000000\mathrm{e}{+00},25.0000000000\mathrm{e}{+00},
+9.0000000000\mathrm{e}{+00})$.
+
+\section{Метод и устройство программы}
+Математическое преобразование для независимых элементов имеет вид
+\begin{equation}
+ y_i=x_i^2,\qquad i=0,\ldots,n-1.
+ \label{eq:square}
+\end{equation}
+Используется отправленный ранее исходный код \texttt{main.cu}; его алгоритм,
+запуск и интерфейс не изменялись. В ядре каждый поток получает начальный
+индекс $i_0=b_x B+t_x$, где $b_x$~--- номер блока, $B$~--- число потоков в
+блоке, $t_x$~--- номер потока. Следующие индексы имеют вид
+\begin{equation}
+ i_k=i_0+kBG,\qquad i_k<n,
+ \label{eq:stride}
+\end{equation}
+где $G$~--- число блоков. При таком обходе один поток может
+обработать несколько элементов,
+поэтому охват полного массива не зависит от произведения $BG$.
+Последовательные потоки читают соседние элементы массива. В программе массив
+изменяется на устройстве на месте, без отдельного выходного буфера.
+Основная программа вызывает ядро с $G=2048$ и $B=1024$.
+
+Корректность вычисления проверяется сравнением результата GPU с
+эталонным скалярным вычислением на CPU. Общая работа обоих алгоритмов~--- $O(n)$;
+последовательный проход имеет оценку $T_{\mathrm{CPU}}=\Theta(n)$,
+а параллельное время зависит от реальной загрузки устройства, пропускной
+способности памяти и накладных расходов запуска.
+
+\clearpage
+\subsection{Листинг полного кода}
+\lstinputlisting[caption={Полный исходный код решения ЛР 1: main.cu}]{code/main.cu}
+\clearpage
+
+\section{Оборудование и методика измерений}
+
+Измерения выполнены на NVIDIA GeForce RTX 2060 (compute capability 7.5,
+30 SM, 6 ГиБ) с драйвером 610.88 и CUDA Runtime 13.3. CPU ---
+AMD Ryzen 9 5900X (12 ядер, 24 потока). Сборка Release:
+CUDA 13.1.115, MSVC 19.50, C++17, оптимизация \texttt{/O2}.
+Воспроизводимый генератор использует начальное состояние \texttt{0x2060}.
+
+Исследованы девять длин массива от $1024$ до $33\,554\,431$ элементов.
+Скалярный CPU-эталон вычисляет $y_i=x_i^2$; время только вычислительного
+цикла получено через \texttt{steady\_clock} после прогрева: медиана семи
+повторов, для $n>4\cdot10^6$ --- трёх. Между повторами исходные значения
+восстанавливаются вне измеряемого интервала. На GPU измерялось только ядро
+решения. Ошибку относительно CPU проверяли после каждой
+конфигурации; она равна нулю.
+
+Событие \texttt{cudaEventRecord(start)} ставится непосредственно перед
+вызовом ядра, \texttt{cudaEventRecord(stop)} --- сразу после него.
+После \texttt{cudaEventSynchronize(stop)} время извлекается через
+\texttt{cudaEventElapsedTime}. Выделение памяти, формирование данных, копирование
+между CPU и GPU, подготовка текстуры или классов и сверка результата
+исключены из интервала. Измеренное время GPU относится только к ядру.
+
+Проверены семь пар $C_1,\ldots,C_7$ из табл.~\ref{tab:configs};
+$C_1$ создаёт один блок с 32 потоками, $C_7$ --- 1024 блока
+по 1024 потока. Во всех случаях размеры блоков не превышают предел
+RTX 2060 в 1024 потока. CPU в графиках показан отдельно и
+не является конфигурацией CUDA.
+\begin{table}[ht]
+\centering\small
+\caption{Измеренные конфигурации запуска}
+\label{tab:configs}
+\begin{tabular}{crrr}
+\toprule
+Пара & Сетка блоков & Форма блока & Всего потоков\\
+\midrule
+\input{data/configuration_rows.tex}
+\end{tabular}
+\end{table}
+По одному чтению и записи \texttt{double} приходится на элемент,
+номинальный объём данных ядра равен $16n$ байт, общая работа $O(n)$.
+Для сравнения вводится отношение вычислительных времён
+\begin{equation}
+ S(n)=\frac{t_{\mathrm{CPU}}(n)}{t_{\mathrm{GPU,\ kernel}}(n)}.
+ \label{eq:speedup}
+\end{equation}
+Оно не включает передачу данных и файловый ввод-вывод и поэтому
+не равно ускорению программы целиком.
+
+
+\section{Результаты}
+Полные результаты измерений приведены в табл.~\ref{tab:all-times},
+а лучшая конфигурация для каждого размера и её ускорение ---
+в табл.~\ref{tab:best}. Рис.~\ref{fig:configs} сравнивает CPU и все семь
+конфигураций при фиксированном $n=4\,194\,304$,
+рис.~\ref{fig:config-sizes} показывает их время по размерам входа,
+рис.~\ref{fig:speedup} --- ускорение каждого запуска относительно CPU.
+Для каждого $C_j$ ускорение рассчитано как
+$S_j(n)=t_{\mathrm{CPU}}(n)/t_{\mathrm{GPU},j}(n)$;
+для CPU $S_{\mathrm{CPU}}=1$. Значения ниже единицы означают,
+что при этом размере одно GPU-ядро медленнее CPU-вычисления.
+\begin{table}[htbp]
+\centering
+\caption{Время выполнения CPU и всех конфигураций GPU, мс;
+$C_1$--$C_7$ соответствуют табл.~\ref{tab:configs}}
+\label{tab:all-times}
+\begingroup\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+$n$ & CPU & $C_1$ & $C_2$ & $C_3$ & $C_4$ & $C_5$ & $C_6$ & $C_7$\\
+\midrule
+\input{data/timing_rows.tex}
+\end{tabular}
+\endgroup
+\end{table}
+\begin{table}[ht]
+\centering\small
+\caption{Вычислительное время CPU и лучшего GPU-ядра, мс;
+отношение по \eqref{eq:speedup}}
+\label{tab:best}
+\begin{tabular}{lrrrrr}
+\toprule
+Размер & CPU & GPU & $S$ & Сетка & Блок\\
+\midrule
+\input{data/best_rows.tex}
+\end{tabular}
+\end{table}
+
+
+
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[width=.92\textwidth,height=7cm,grid=major,
+ xlabel={Конфигурация},ylabel={Время вычисления, мс},
+ xtick={0,1,2,3,4,5,6,7},
+ xticklabels={CPU,$C_1$,$C_2$,$C_3$,$C_4$,$C_5$,$C_6$,$C_7$},
+ ymin=0.05, enlarge x limits=0.08]
+\addplot+[only marks,mark=*,mark size=3pt] table[col sep=comma,x=variant,y=ms]{data/configs.csv};
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{CPU и все семь конфигураций GPU при $n=4\,194\,304$ (логарифмическая ось времени)}
+\label{fig:configs}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[width=.92\textwidth,height=7cm,grid=major,
+ xlabel={Число элементов $n$},ylabel={Время вычисления, мс},
+ legend style={at={(0.5,-0.23)},anchor=north,legend columns=4,font=\footnotesize}]
+\addplot+[mark=*,thick] table[col sep=comma,x=size,y=cpu_ms]{data/configs_by_size.csv};
+\addlegendentry{CPU}
+\addplot+[mark=square*,thick] table[col sep=comma,x=size,y=c1]{data/configs_by_size.csv};
+\addlegendentry{$C_1$}
+\addplot+[mark=triangle*,thick] table[col sep=comma,x=size,y=c2]{data/configs_by_size.csv};
+\addlegendentry{$C_2$}
+\addplot+[mark=diamond*,thick] table[col sep=comma,x=size,y=c3]{data/configs_by_size.csv};
+\addlegendentry{$C_3$}
+\addplot+[mark=pentagon*,thick] table[col sep=comma,x=size,y=c4]{data/configs_by_size.csv};
+\addlegendentry{$C_4$}
+\addplot+[mark=otimes*,thick] table[col sep=comma,x=size,y=c5]{data/configs_by_size.csv};
+\addlegendentry{$C_5$}
+\addplot+[mark=asterisk,thick] table[col sep=comma,x=size,y=c6]{data/configs_by_size.csv};
+\addlegendentry{$C_6$}
+\addplot+[mark=star,thick] table[col sep=comma,x=size,y=c7]{data/configs_by_size.csv};
+\addlegendentry{$C_7$}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Зависимость времени CPU и каждой фиксированной конфигурации GPU от размера входа}
+\label{fig:config-sizes}
+\end{figure}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogxaxis}[width=.92\textwidth,height=7.4cm,grid=major,
+ xlabel={Число элементов $n$},ylabel={Ускорение относительно CPU},
+ legend style={at={(0.5,-0.24)},anchor=north,legend columns=4,font=\footnotesize}]
+\addplot+[black,densely dotted,mark=none,thick] table[col sep=comma,x=size,y=cpu_ref]{data/speedups_by_size.csv};
+\addlegendentry{CPU ($S=1$)}
+\addplot+[mark=*,thick] table[col sep=comma,x=size,y=c1]{data/speedups_by_size.csv};
+\addlegendentry{$C_1$}
+\addplot+[mark=square*,thick] table[col sep=comma,x=size,y=c2]{data/speedups_by_size.csv};
+\addlegendentry{$C_2$}
+\addplot+[mark=triangle*,thick] table[col sep=comma,x=size,y=c3]{data/speedups_by_size.csv};
+\addlegendentry{$C_3$}
+\addplot+[mark=diamond*,thick] table[col sep=comma,x=size,y=c4]{data/speedups_by_size.csv};
+\addlegendentry{$C_4$}
+\addplot+[mark=pentagon*,thick] table[col sep=comma,x=size,y=c5]{data/speedups_by_size.csv};
+\addlegendentry{$C_5$}
+\addplot+[mark=otimes*,thick] table[col sep=comma,x=size,y=c6]{data/speedups_by_size.csv};
+\addlegendentry{$C_6$}
+\addplot+[mark=asterisk,thick] table[col sep=comma,x=size,y=c7]{data/speedups_by_size.csv};
+\addlegendentry{$C_7$}
+\end{semilogxaxis}
+\end{tikzpicture}
+\caption{Ускорение всех семи конфигураций GPU относительно CPU; CPU: $S=1$}
+\label{fig:speedup}
+\end{figure}
+\FloatBarrier
+
+Повторная серия показала изменчивость коротких измерений.
+Графики времени используют логарифмическую шкалу, чтобы сопоставлять
+CPU, малые сетки и полностью занятый GPU. При малом входе накладные
+расходы запуска заметны, а на больших входах $C_1$ оставляет
+почти все 30 SM без работы. Большое число потоков $C_7$
+само по себе не гарантирует наименьшее время.
+
+\section{Выводы}
+Для 63 сочетаний размера и конфигурации проверено, что максимальная абсолютная ошибка равна нулю. На входе $n=33\,554\,431$ CPU затратил 18.1951 мс, а лучшее GPU-ядро --- 1.9998 мс; отношение вычислительных времён составило 9.1. Выбор сетки и блока зависит от размера; результаты характеризуют только вычисление ядра, без передач памяти и ввода-вывода.
+
+\end{document}

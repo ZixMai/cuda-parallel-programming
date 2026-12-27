@@ -1,0 +1,7 @@
+version,kernel,launch,ns,dram_pct,sm_pct,occupancy_pct,conflicts,barrier
+shared,sortBlocks<2048>,0,5767872,1.21,88.04,97.62,0,1.92
+shared,mergeNeighbors<2048>,1,54560,53.98,57.70,94.36,262144,3.01
+shared,mergeNeighbors<2048>,2,53216,46.75,58.61,93.26,261120,2.95
+warp,sortBlocks<2048>,0,5740992,1.87,88.05,97.62,0,1.92
+warp,mergeNeighbors<2048>,1,42336,55.62,62.93,93.48,0,2.30
+warp,mergeNeighbors<2048>,2,49184,51.12,63.42,96.84,0,2.25

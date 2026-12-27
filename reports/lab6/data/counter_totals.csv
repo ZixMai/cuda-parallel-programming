@@ -1,0 +1,5 @@
+stage,launches,l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum,l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum,smsp__sass_branch_targets_threads_divergent.sum,sm__sass_inst_executed_op_local.sum,l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum,l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum,gpu__time_duration.sum
+integrate,1,2926,676,150,0,0,0,29600
+publish,1,337,304,1,0,0,0,3264
+field,1,3686400,0,0,0,0,0,196544
+total,3,3689663,980,151,0,0,0,229408
